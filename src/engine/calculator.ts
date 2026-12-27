@@ -851,39 +851,90 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
   const nysBaselineQuarterly = round2(Math.max(0, bucket1NysTax - bucket1NyWithholding * b1NysShare) / 4);
   const nycBaselineQuarterly = round2(Math.max(0, bucket1NycTax - bucket1NyWithholding * b1NycShare) / 4);
 
-  // Distribute remaining payments evenly across unpaid quarters
-  const unpaidFedCount = plan.quarterlyPayments.filter((q) => !q.fedPaid).length;
-  const unpaidNyCount = plan.quarterlyPayments.filter((q) => !q.nyPaid).length;
+  // Distribute remaining payments across unpaid quarters:
+  // - Custom planned overrides on unpaid quarters stay fixed (and do NOT count as actually paid)
+  // - Remaining unpaid "Auto" quarters split whatever is left evenly (with rounding on the last)
+  const nySplitRatio =
+    nyCombinedRemainingToPay > 0 ? adjNysRemaining / nyCombinedRemainingToPay : nysShare;
 
-  const perUnpaidFed = unpaidFedCount > 0 ? Math.round(fedRemainingToPay / unpaidFedCount) : 0;
-  const perUnpaidNys = unpaidNyCount > 0 ? Math.round(adjNysRemaining / unpaidNyCount) : 0;
-  const perUnpaidNyc = unpaidNyCount > 0 ? Math.round(adjNycRemaining / unpaidNyCount) : 0;
+  const fedCustomMap = new Map<number, number>();
+  let fedCustomPlannedTotal = 0;
+  for (const qp of plan.quarterlyPayments) {
+    if (!qp.fedPaid && qp.fedPlannedOverride != null && Number.isFinite(qp.fedPlannedOverride)) {
+      const amt = Math.round(Math.max(0, qp.fedPlannedOverride));
+      fedCustomMap.set(qp.quarter, amt);
+      fedCustomPlannedTotal += amt;
+    }
+  }
+  fedCustomPlannedTotal = round2(fedCustomPlannedTotal);
 
-  let fedUnpaidSeen = 0;
-  let nyUnpaidSeen = 0;
+  const fedAutoQuarters = plan.quarterlyPayments.filter(
+    (q) => !q.fedPaid && !fedCustomMap.has(q.quarter)
+  );
+  const fedAutoRemaining = Math.max(0, fedRemainingToPay - fedCustomPlannedTotal);
+  const perAutoFed =
+    fedAutoQuarters.length > 0 ? Math.round(fedAutoRemaining / fedAutoQuarters.length) : 0;
+
+  const nyCustomMap = new Map<number, { nys: number; nyc: number; combined: number }>();
+  let sumCustomNys = 0;
+  let sumCustomNyc = 0;
+  for (const qp of plan.quarterlyPayments) {
+    if (
+      !qp.nyPaid &&
+      qp.nyPlannedCombinedOverride != null &&
+      Number.isFinite(qp.nyPlannedCombinedOverride)
+    ) {
+      const combined = Math.round(Math.max(0, qp.nyPlannedCombinedOverride));
+      const nysCustom = plan.profile.nycResident ? Math.round(combined * nySplitRatio) : combined;
+      const nycCustom = Math.max(0, combined - nysCustom);
+      nyCustomMap.set(qp.quarter, { nys: nysCustom, nyc: nycCustom, combined: nysCustom + nycCustom });
+      sumCustomNys += nysCustom;
+      sumCustomNyc += nycCustom;
+    }
+  }
+  const nyCustomPlannedTotal = round2(sumCustomNys + sumCustomNyc);
+
+  const nyAutoQuarters = plan.quarterlyPayments.filter(
+    (q) => !q.nyPaid && !nyCustomMap.has(q.quarter)
+  );
+  const autoNysRem = Math.max(0, adjNysRemaining - sumCustomNys);
+  const autoNycRem = Math.max(0, adjNycRemaining - sumCustomNyc);
+  const perAutoNys = nyAutoQuarters.length > 0 ? Math.round(autoNysRem / nyAutoQuarters.length) : 0;
+  const perAutoNyc = nyAutoQuarters.length > 0 ? Math.round(autoNycRem / nyAutoQuarters.length) : 0;
+
+  let fedAutoSeen = 0;
+  let nyAutoSeen = 0;
 
   const quarterlyPlan: QuarterlyRecommendation[] = plan.quarterlyPayments.map((qp) => {
+    const fedIsCustomPlanned = !qp.fedPaid && fedCustomMap.has(qp.quarter);
     let fedRec = 0;
-    if (!qp.fedPaid && unpaidFedCount > 0) {
-      fedUnpaidSeen++;
+    if (fedIsCustomPlanned) {
+      fedRec = fedCustomMap.get(qp.quarter)!;
+    } else if (!qp.fedPaid && fedAutoQuarters.length > 0) {
+      fedAutoSeen++;
       fedRec =
-        fedUnpaidSeen === unpaidFedCount
-          ? Math.max(0, Math.round(fedRemainingToPay - perUnpaidFed * (unpaidFedCount - 1)))
-          : perUnpaidFed;
+        fedAutoSeen === fedAutoQuarters.length
+          ? Math.max(0, Math.round(fedAutoRemaining - perAutoFed * (fedAutoQuarters.length - 1)))
+          : perAutoFed;
     }
 
+    const nyIsCustomPlanned = !qp.nyPaid && nyCustomMap.has(qp.quarter);
     let nysRec = 0;
     let nycRec = 0;
-    if (!qp.nyPaid && unpaidNyCount > 0) {
-      nyUnpaidSeen++;
+    if (nyIsCustomPlanned) {
+      const custom = nyCustomMap.get(qp.quarter)!;
+      nysRec = custom.nys;
+      nycRec = custom.nyc;
+    } else if (!qp.nyPaid && nyAutoQuarters.length > 0) {
+      nyAutoSeen++;
       nysRec =
-        nyUnpaidSeen === unpaidNyCount
-          ? Math.max(0, Math.round(adjNysRemaining - perUnpaidNys * (unpaidNyCount - 1)))
-          : perUnpaidNys;
+        nyAutoSeen === nyAutoQuarters.length
+          ? Math.max(0, Math.round(autoNysRem - perAutoNys * (nyAutoQuarters.length - 1)))
+          : perAutoNys;
       nycRec =
-        nyUnpaidSeen === unpaidNyCount
-          ? Math.max(0, Math.round(adjNycRemaining - perUnpaidNyc * (unpaidNyCount - 1)))
-          : perUnpaidNyc;
+        nyAutoSeen === nyAutoQuarters.length
+          ? Math.max(0, Math.round(autoNycRem - perAutoNyc * (nyAutoQuarters.length - 1)))
+          : perAutoNyc;
     }
 
     return {
@@ -891,6 +942,8 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
       dueDateLabel: qp.dueDateLabel,
       fedPaid: qp.fedPaid,
       nyPaid: qp.nyPaid,
+      fedIsCustomPlanned,
+      nyIsCustomPlanned,
       fedRecommended: fedRec,
       fedActual: qp.fedPaid ? round2(qp.fedActualAmount) : 0,
       nysRecommended: nysRec,
@@ -904,6 +957,40 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
       nycBaselineBucket1: nycBaselineQuarterly,
     };
   });
+
+  const fedQuarterlyScheduledTotal = round2(
+    quarterlyPlan.reduce((s, q) => s + (q.fedPaid ? q.fedActual : q.fedRecommended), 0)
+  );
+  const nyQuarterlyScheduledTotal = round2(
+    quarterlyPlan.reduce((s, q) => s + (q.nyPaid ? q.nyActualCombined : q.nyCombinedRecommended), 0)
+  );
+  const fedProjectedUnpaidAfterSchedule = round2(
+    Math.max(0, full.fedTotalTax - totalFedWithholding - fedQuarterlyScheduledTotal)
+  );
+  const nyProjectedUnpaidAfterSchedule = round2(
+    Math.max(0, full.nyTotalTax - totalNyWithholding - nyQuarterlyScheduledTotal)
+  );
+  const fedProjectedUnpaidPctAfterSchedule =
+    full.fedTotalTax > 0 ? Math.max(0, fedProjectedUnpaidAfterSchedule / full.fedTotalTax) : 0;
+  const nyProjectedUnpaidPctAfterSchedule =
+    full.nyTotalTax > 0 ? Math.max(0, nyProjectedUnpaidAfterSchedule / full.nyTotalTax) : 0;
+
+  const fedNeededFor90Pct = Math.max(
+    0,
+    Math.ceil(full.fedTotalTax * plan.rules.fedSafeHarborCurrentPct - fedTotalPaidAndWithheld)
+  );
+  const nyNeededFor90Pct = Math.max(
+    0,
+    Math.ceil(full.nyTotalTax * plan.rules.nySafeHarborCurrentPct - nyTotalPaidAndWithheld)
+  );
+  const fedNeededFor90PctAfterCustom = Math.max(
+    0,
+    Math.round(fedNeededFor90Pct - fedCustomPlannedTotal)
+  );
+  const nyNeededFor90PctAfterCustom = Math.max(
+    0,
+    Math.round(nyNeededFor90Pct - nyCustomPlannedTotal)
+  );
 
   return {
     ...full,
@@ -944,6 +1031,16 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
     fedBaselineQuarterly,
     nysBaselineQuarterly,
     nycBaselineQuarterly,
+    fedQuarterlyScheduledTotal,
+    nyQuarterlyScheduledTotal,
+    fedProjectedUnpaidAfterSchedule,
+    nyProjectedUnpaidAfterSchedule,
+    fedProjectedUnpaidPctAfterSchedule,
+    nyProjectedUnpaidPctAfterSchedule,
+    fedNeededFor90Pct,
+    nyNeededFor90Pct,
+    fedNeededFor90PctAfterCustom,
+    nyNeededFor90PctAfterCustom,
     quarterlyPlan,
   };
 }

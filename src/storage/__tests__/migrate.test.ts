@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { migrateAppData } from '../migrate';
 import {
   APP_DATA_VERSION,
+  createBlankPlan,
   createInitialAppData,
+  createValidationYearCopy,
   stripUneditedLegacySampleDirectoryRows,
 } from '../../engine/defaults';
 
@@ -257,5 +259,56 @@ describe('Schema Migration (migrateAppData)', () => {
     ]);
 
     expect(cleaned.map((r) => r.id)).toEqual(['dir-bank-a', 'dir-custom-1', 'dir-irs', 'dir-ny-tax']);
+  });
+
+  it('migrates quarterly planned overrides safely including explicit 0 values', () => {
+    const payload = {
+      version: 1,
+      activeYear: 2027,
+      years: {
+        2027: {
+          year: 2027,
+          quarterlyPayments: [
+            { quarter: 1, fedPlannedOverride: 0, nyPlannedCombinedOverride: 2500 },
+            { quarter: 2, fedPlannedOverride: -500, nyPlannedCombinedOverride: 'bad' },
+          ],
+        },
+      },
+    };
+    const migrated = migrateAppData(payload)!;
+    const qs = migrated.years[2027].quarterlyPayments;
+    expect(qs[0].fedPlannedOverride).toBe(0);
+    expect(qs[0].nyPlannedCombinedOverride).toBe(2500);
+    expect(qs[1].fedPlannedOverride).toBe(0);
+    expect(qs[1].nyPlannedCombinedOverride).toBeNull();
+    expect(qs[2].fedPlannedOverride).toBeNull();
+    expect(qs[3].nyPlannedCombinedOverride).toBeNull();
+  });
+
+  it('copies entries into a validation year under official target-year rules and due dates', () => {
+    const plan2027 = createBlankPlan(2027);
+    plan2027.profile.spouse1Name = 'Alex';
+    plan2027.bucket1.investmentAccounts[0].plannedAnnual = 220000;
+    plan2027.quarterlyPayments[0].fedPaid = true;
+    plan2027.quarterlyPayments[0].fedActualAmount = 8000;
+    plan2027.quarterlyPayments[1].fedPlannedOverride = 9000;
+    plan2027.quarterlyPayments[1].nyPlannedCombinedOverride = 4000;
+
+    const copy2026 = createValidationYearCopy(plan2027, 2026);
+    expect(copy2026.year).toBe(2026);
+    expect(copy2026.isSampleData).toBe(false);
+    expect(copy2026.rulesTemplateYear).toBe(2026);
+    expect(copy2026.rulesCustomized).toBe(false);
+    expect(copy2026.rules.fedStandardDeduction).toBe(32200);
+    expect(copy2026.rules.saltCap).toBe(40400);
+    expect(copy2026.rules.fedSgoCreditCap).toBe(0);
+    expect(copy2026.profile.spouse1Name).toBe('Alex');
+    expect(copy2026.bucket1.investmentAccounts[0].plannedAnnual).toBe(220000);
+    expect(copy2026.quarterlyPayments[0].dueDateLabel).toBe('April 15, 2026');
+    expect(copy2026.quarterlyPayments[3].dueDateLabel).toBe('January 15, 2027');
+    expect(copy2026.quarterlyPayments[0].fedPaid).toBe(true);
+    expect(copy2026.quarterlyPayments[0].fedActualAmount).toBe(8000);
+    expect(copy2026.quarterlyPayments[1].fedPlannedOverride).toBe(9000);
+    expect(copy2026.quarterlyPayments[1].nyPlannedCombinedOverride).toBe(4000);
   });
 });

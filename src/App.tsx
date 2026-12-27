@@ -7,6 +7,7 @@ import {
   Landmark,
   LayoutDashboard,
   Lock,
+  Plus,
   RefreshCw,
   Settings,
   Wallet,
@@ -22,6 +23,7 @@ import { calculateTaxPlan } from './engine/calculator';
 import {
   createBlankPlan,
   createSample2027Plan,
+  createValidationYearCopy,
   rolloverToNextYear,
   stripUneditedLegacySampleDirectoryRows,
 } from './engine/defaults';
@@ -43,6 +45,7 @@ import {
   type UpdateStatus,
 } from './storage/persistence';
 import { todayIsoDate } from './utils/format';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { OverviewView } from './components/OverviewView';
 import { IncomeDeductionsView } from './components/IncomeDeductionsView';
 import { IraPlannerView } from './components/IraPlannerView';
@@ -59,15 +62,16 @@ export default function App() {
     dataPath: 'Loading local storage...',
     backupCount: 0,
     offlineEnforced: true,
-    appVersion: '1.2.0',
+    appVersion: '1.3.0',
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
-    currentVersion: '1.2.0',
+    currentVersion: '1.3.0',
     canAutoUpdate: false,
     message: 'Ready to check for updates.',
   });
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [pendingAddYear, setPendingAddYear] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -176,6 +180,16 @@ export default function App() {
     [updateActivePlan]
   );
 
+  const handleBatchUpdateQuarters = useCallback(
+    (updater: (prev: QuarterlyPaymentRecord[]) => QuarterlyPaymentRecord[]) => {
+      updateActivePlan((prev) => ({
+        ...prev,
+        quarterlyPayments: updater(prev.quarterlyPayments),
+      }));
+    },
+    [updateActivePlan]
+  );
+
   const handleAddWithdrawal = useCallback(
     (entry: Bucket2Withdrawal) => {
       updateActivePlan((prev) => ({
@@ -188,12 +202,20 @@ export default function App() {
 
   const handleAddValidationYear = useCallback(
     (year: number) => {
+      if (!data) return;
+      if (data.years[year]) {
+        setData((prev) => (prev ? { ...prev, activeYear: year } : prev));
+        setActiveView('overview');
+        notify(`Switched to ${year} tax year.`);
+        return;
+      }
+      if (activePlan && calc && calc.federalAgi > 0 && !activePlan.isSampleData) {
+        setPendingAddYear(year);
+        return;
+      }
+      const blank = createBlankPlan(year);
       setData((prev) => {
         if (!prev) return prev;
-        if (prev.years[year]) {
-          return { ...prev, activeYear: year };
-        }
-        const blank = createBlankPlan(year);
         return {
           ...prev,
           activeYear: year,
@@ -204,9 +226,42 @@ export default function App() {
         };
       });
       setActiveView('overview');
-      notify(`Switched to ${year} validation plan (official ${year} rules loaded).`);
+      notify(`Created ${year} validation plan (official ${year} rules loaded).`);
     },
-    [notify]
+    [activePlan, calc, data, notify]
+  );
+
+  const handleCreateYearFromModal = useCallback(
+    (mode: 'copy' | 'blank') => {
+      if (pendingAddYear === null || !activePlan) {
+        setPendingAddYear(null);
+        return;
+      }
+      const targetYear = pendingAddYear;
+      const newPlan =
+        mode === 'copy'
+          ? createValidationYearCopy(activePlan, targetYear)
+          : createBlankPlan(targetYear);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          activeYear: targetYear,
+          years: {
+            ...prev.years,
+            [targetYear]: newPlan,
+          },
+        };
+      });
+      setPendingAddYear(null);
+      setActiveView('overview');
+      notify(
+        mode === 'copy'
+          ? `Copied your ${activePlan.year} entries to ${targetYear} under official ${targetYear} rules.`
+          : `Created blank ${targetYear} validation plan (official ${targetYear} rules loaded).`
+      );
+    },
+    [activePlan, notify, pendingAddYear]
   );
 
   const handleChangeDirectory = useCallback((next: AccountDirectoryEntry[]) => {
@@ -380,6 +435,17 @@ export default function App() {
           </select>
         </div>
 
+        {!availableYears.includes(2026) && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm sidebar-add-year-btn"
+            onClick={() => handleAddValidationYear(2026)}
+          >
+            <Plus size={14} aria-hidden="true" />
+            Add 2026 (Test Year)
+          </button>
+        )}
+
         <nav className="nav-list">
           {navItems.map(({ id, label, icon: Icon }) => (
             <button
@@ -508,6 +574,7 @@ export default function App() {
             plan={activePlan}
             calc={calc}
             onUpdateQuarter={handleUpdateQuarter}
+            onBatchUpdateQuarters={handleBatchUpdateQuarters}
             onNavigate={(view) => setActiveView(view)}
             onDismissSampleBanner={() =>
               updateActivePlan((prev) => ({ ...prev, isSampleData: false }))
@@ -568,6 +635,18 @@ export default function App() {
           />
         )}
       </main>
+
+      <ConfirmDialog
+        open={pendingAddYear !== null}
+        title={`Add ${pendingAddYear ?? ''} Tax Year`}
+        description={`You already have numbers entered in ${activePlan.year}. Copy those entries into ${pendingAddYear ?? ''} (with official ${pendingAddYear ?? ''} tax brackets & rules) so you don't have to re-type them, or start ${pendingAddYear ?? ''} blank at $0?`}
+        confirmLabel={`Copy My Numbers to ${pendingAddYear ?? ''}`}
+        secondaryLabel={`Start ${pendingAddYear ?? ''} Blank ($0)`}
+        cancelLabel="Cancel"
+        onConfirm={() => handleCreateYearFromModal('copy')}
+        onSecondary={() => handleCreateYearFromModal('blank')}
+        onCancel={() => setPendingAddYear(null)}
+      />
 
       {toastMsg && (
         <div className="toast no-print" role="status" aria-live="polite">

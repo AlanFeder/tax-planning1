@@ -161,11 +161,13 @@ export interface QuarterlyPaymentRecord {
   dueDateLabel: string;
   fedPaid: boolean;
   fedActualAmount: number;
+  fedPlannedOverride?: number | null;
   fedPaidDate: string;
   fedConfirmation: string;
   nyPaid: boolean;
   nyActualStateAmount: number;
   nyActualCityAmount: number;
+  nyPlannedCombinedOverride?: number | null;
   nyPaidDate: string;
   nyConfirmation: string;
 }
@@ -237,6 +239,8 @@ export interface QuarterlyRecommendation {
   dueDateLabel: string;
   fedPaid: boolean;
   nyPaid: boolean;
+  fedIsCustomPlanned: boolean;
+  nyIsCustomPlanned: boolean;
   fedRecommended: number;
   fedActual: number;
   nysRecommended: number;
@@ -375,6 +379,16 @@ export interface TaxCalculationResult {
   fedBaselineQuarterly: number;
   nysBaselineQuarterly: number;
   nycBaselineQuarterly: number;
+  fedQuarterlyScheduledTotal: number;
+  nyQuarterlyScheduledTotal: number;
+  fedProjectedUnpaidAfterSchedule: number;
+  nyProjectedUnpaidAfterSchedule: number;
+  fedProjectedUnpaidPctAfterSchedule: number;
+  nyProjectedUnpaidPctAfterSchedule: number;
+  fedNeededFor90Pct: number;
+  nyNeededFor90Pct: number;
+  fedNeededFor90PctAfterCustom: number;
+  nyNeededFor90PctAfterCustom: number;
   quarterlyPlan: QuarterlyRecommendation[];
 }
 

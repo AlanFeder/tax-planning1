@@ -123,6 +123,15 @@ function migrateYearPlan(year: number, rawPlan: Record<string, unknown>): TaxYea
       ...defaultQ,
       ...match,
       quarter: defaultQ.quarter,
+      fedPlannedOverride:
+        typeof match.fedPlannedOverride === 'number' && Number.isFinite(match.fedPlannedOverride)
+          ? Math.max(0, match.fedPlannedOverride)
+          : null,
+      nyPlannedCombinedOverride:
+        typeof match.nyPlannedCombinedOverride === 'number' &&
+        Number.isFinite(match.nyPlannedCombinedOverride)
+          ? Math.max(0, match.nyPlannedCombinedOverride)
+          : null,
     };
   });
 

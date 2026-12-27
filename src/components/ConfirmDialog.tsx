@@ -5,9 +5,11 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  secondaryLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
+  onSecondary?: () => void;
   onCancel: () => void;
 }
 
@@ -16,9 +18,11 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  secondaryLabel,
   cancelLabel = 'Cancel',
   destructive = false,
   onConfirm,
+  onSecondary,
   onCancel,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -40,6 +44,8 @@ export function ConfirmDialog({
     dialog.returnValue = '';
     if (val === 'confirm') {
       onConfirm();
+    } else if (val === 'secondary' && onSecondary) {
+      onSecondary();
     } else {
       onCancel();
     }
@@ -60,6 +66,11 @@ export function ConfirmDialog({
         >
           {cancelLabel}
         </button>
+        {secondaryLabel && onSecondary && (
+          <button type="submit" value="secondary" className="btn btn-secondary">
+            {secondaryLabel}
+          </button>
+        )}
         <button
           type="submit"
           value="confirm"

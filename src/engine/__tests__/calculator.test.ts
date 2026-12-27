@@ -384,5 +384,77 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
     expect(future2028.templateYear).toBe(2027);
     expect(future2028.rules.fedStandardDeduction).toBe(33200);
   });
-});
 
+  it('computes exact Q4 catch-up and 90% goal after uneven Q1–Q3 paid amounts', () => {
+    const plan = createBlankPlan(2027);
+    plan.bucket1.investmentAccounts[0].plannedAnnual = 350000;
+    const paidFed = [7500, 14000, 7500];
+    const paidNys = [2600, 7100, 2600];
+    const paidNyc = [1400, 3900, 1400];
+
+    for (let i = 0; i < 3; i++) {
+      plan.quarterlyPayments[i].fedPaid = true;
+      plan.quarterlyPayments[i].fedActualAmount = paidFed[i];
+      plan.quarterlyPayments[i].nyPaid = true;
+      plan.quarterlyPayments[i].nyActualStateAmount = paidNys[i];
+      plan.quarterlyPayments[i].nyActualCityAmount = paidNyc[i];
+    }
+
+    const calc = calculateTaxPlan(plan);
+    const totalFedPaid = 7500 + 14000 + 7500;
+    const totalNyPaid = 4000 + 11000 + 4000;
+    expect(calc.fedQuarterlyPaidTotal).toBe(totalFedPaid);
+    expect(calc.nyQuarterlyCombinedPaidTotal).toBe(totalNyPaid);
+    expect(Math.abs(calc.quarterlyPlan[3].fedRecommended - calc.fedRemainingToPay)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(calc.quarterlyPlan[3].nyCombinedRecommended - calc.nyCombinedRemainingToPay)
+    ).toBeLessThanOrEqual(1);
+    expect(calc.fedNeededFor90Pct).toBe(
+      Math.max(0, Math.ceil(calc.fedTotalTax * 0.9 - totalFedPaid))
+    );
+    expect(calc.nyNeededFor90Pct).toBe(
+      Math.max(0, Math.ceil(calc.nyTotalTax * 0.9 - totalNyPaid))
+    );
+    expect(calc.fedNeededFor90PctAfterCustom).toBe(calc.fedNeededFor90Pct);
+    expect(calc.nyNeededFor90PctAfterCustom).toBe(calc.nyNeededFor90Pct);
+  });
+
+  it('auto-balances unpaid quarters around custom planned overrides without counting them as paid', () => {
+    const plan = createBlankPlan(2027);
+    plan.bucket1.investmentAccounts[0].plannedAnnual = 350000;
+    plan.quarterlyPayments[0].fedPlannedOverride = 6000;
+    plan.quarterlyPayments[1].fedPlannedOverride = 10000;
+    plan.quarterlyPayments[2].fedPlannedOverride = 6000;
+    plan.quarterlyPayments[0].nyPlannedCombinedOverride = 2500;
+    plan.quarterlyPayments[1].nyPlannedCombinedOverride = 4500;
+    plan.quarterlyPayments[2].nyPlannedCombinedOverride = 2500;
+
+    const calc = calculateTaxPlan(plan);
+    expect(calc.fedQuarterlyPaidTotal).toBe(0);
+    expect(calc.nyQuarterlyCombinedPaidTotal).toBe(0);
+    expect(calc.quarterlyPlan[0].fedIsCustomPlanned).toBe(true);
+    expect(calc.quarterlyPlan[3].fedIsCustomPlanned).toBe(false);
+    expect(calc.quarterlyPlan[0].fedRecommended).toBe(6000);
+    expect(calc.quarterlyPlan[3].fedRecommended).toBe(
+      Math.max(0, Math.round(calc.fedRemainingToPay - 22000))
+    );
+    expect(Math.abs(calc.fedQuarterlyScheduledTotal - calc.fedRemainingToPay)).toBeLessThanOrEqual(1);
+    expect(Math.abs(calc.nyQuarterlyScheduledTotal - calc.nyCombinedRemainingToPay)).toBeLessThanOrEqual(2);
+    expect(calc.fedProjectedUnpaidAfterSchedule).toBeLessThanOrEqual(1);
+
+    // When all 4 quarters have custom planned amounts below total tax, projected filing balance matches
+    plan.quarterlyPayments[3].fedPlannedOverride = 10000;
+    plan.quarterlyPayments[3].nyPlannedCombinedOverride = 4000;
+    const partial = calculateTaxPlan(plan);
+    expect(partial.fedQuarterlyScheduledTotal).toBe(32000);
+    expect(partial.nyQuarterlyScheduledTotal).toBe(13500);
+    expect(partial.fedProjectedUnpaidAfterSchedule).toBeCloseTo(
+      Math.max(0, partial.fedTotalTax - 32000),
+      2
+    );
+    expect(partial.fedProjectedUnpaidPctAfterSchedule).toBeCloseTo(
+      partial.fedProjectedUnpaidAfterSchedule / partial.fedTotalTax,
+      6
+    );
+  });
+});

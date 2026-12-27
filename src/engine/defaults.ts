@@ -269,11 +269,13 @@ export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] 
       dueDateLabel: `April 15, ${year}`,
       fedPaid: false,
       fedActualAmount: 0,
+      fedPlannedOverride: null,
       fedPaidDate: '',
       fedConfirmation: '',
       nyPaid: false,
       nyActualStateAmount: 0,
       nyActualCityAmount: 0,
+      nyPlannedCombinedOverride: null,
       nyPaidDate: '',
       nyConfirmation: '',
     },
@@ -282,11 +284,13 @@ export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] 
       dueDateLabel: `June 15, ${year}`,
       fedPaid: false,
       fedActualAmount: 0,
+      fedPlannedOverride: null,
       fedPaidDate: '',
       fedConfirmation: '',
       nyPaid: false,
       nyActualStateAmount: 0,
       nyActualCityAmount: 0,
+      nyPlannedCombinedOverride: null,
       nyPaidDate: '',
       nyConfirmation: '',
     },
@@ -295,11 +299,13 @@ export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] 
       dueDateLabel: `September 15, ${year}`,
       fedPaid: false,
       fedActualAmount: 0,
+      fedPlannedOverride: null,
       fedPaidDate: '',
       fedConfirmation: '',
       nyPaid: false,
       nyActualStateAmount: 0,
       nyActualCityAmount: 0,
+      nyPlannedCombinedOverride: null,
       nyPaidDate: '',
       nyConfirmation: '',
     },
@@ -308,11 +314,13 @@ export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] 
       dueDateLabel: `January 15, ${year + 1}`,
       fedPaid: false,
       fedActualAmount: 0,
+      fedPlannedOverride: null,
       fedPaidDate: '',
       fedConfirmation: '',
       nyPaid: false,
       nyActualStateAmount: 0,
       nyActualCityAmount: 0,
+      nyPlannedCombinedOverride: null,
       nyPaidDate: '',
       nyConfirmation: '',
     },
@@ -623,6 +631,40 @@ export function rolloverToNextYear(
     },
     bucket2Withdrawals: [],
     quarterlyPayments: createQuarterlySchedule(nextYear),
+  };
+}
+
+/**
+ * Clones an existing year's user entries (income, deductions, IRA withdrawals, and
+ * quarterly payment records) into a validation year using that target year's official
+ * tax brackets/rules and updated quarterly due date labels.
+ */
+export function createValidationYearCopy(
+  sourcePlan: TaxYearPlan,
+  targetYear: number
+): TaxYearPlan {
+  const cloned = structuredClone(sourcePlan);
+  const official = getOfficialRulesForYear(targetYear);
+  const targetSchedule = createQuarterlySchedule(targetYear);
+
+  return {
+    ...cloned,
+    year: targetYear,
+    isSampleData: false,
+    lastUpdated: todayIsoDate(),
+    rules: official.rules,
+    rulesTemplateYear: official.templateYear,
+    rulesCustomized: false,
+    quarterlyPayments: targetSchedule.map((defaultQ) => {
+      const existing = cloned.quarterlyPayments.find((q) => q.quarter === defaultQ.quarter);
+      if (!existing) return defaultQ;
+      return {
+        ...defaultQ,
+        ...existing,
+        quarter: defaultQ.quarter,
+        dueDateLabel: defaultQ.dueDateLabel,
+      };
+    }),
   };
 }
 

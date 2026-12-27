@@ -16,7 +16,7 @@ A **privacy-first Windows desktop application** for estimating quarterly **Feder
 
 1. Download the latest release from:  
    **https://github.com/AlanFeder/tax-planning1/releases/latest**
-2. Choose **`Family-Tax-Planner-<version>-Setup.exe`** *(e.g. `Family-Tax-Planner-1.2.0-Setup.exe` — recommended; supports 1-click auto-updates and creates Desktop & Start Menu shortcuts)*.  
+2. Choose **`Family-Tax-Planner-<version>-Setup.exe`** *(e.g. `Family-Tax-Planner-1.3.0-Setup.exe` — recommended; supports 1-click auto-updates and creates Desktop & Start Menu shortcuts)*.  
    - *Alternative:* `Family-Tax-Planner-<version>-Portable.exe` runs immediately without installing, though Portable mode cannot self-update automatically.
 3. The first time you run an unsigned installer, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**. New installs start completely clean at `$0` with focus-clearing `Sample:` placeholders in text boxes.
 
