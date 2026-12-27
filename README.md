@@ -16,31 +16,32 @@ A **privacy-first Windows desktop application** for estimating quarterly **Feder
 
 1. Download the latest release from:  
    **https://github.com/AlanFeder/tax-planning1/releases/latest**
-2. Choose **`Family-Tax-Planner-1.0.0-Setup.exe`** *(recommended — supports 1-click auto-updates and creates Desktop & Start Menu shortcuts)*.  
-   - *Alternative:* `Family-Tax-Planner-1.0.0-Portable.exe` runs immediately without installing, though Portable mode cannot self-update automatically.
+2. Choose **`Family-Tax-Planner-<version>-Setup.exe`** *(e.g. `Family-Tax-Planner-1.1.0-Setup.exe` — recommended; supports 1-click auto-updates and creates Desktop & Start Menu shortcuts)*.  
+   - *Alternative:* `Family-Tax-Planner-<version>-Portable.exe` runs immediately without installing, though Portable mode cannot self-update automatically.
 3. The first time you run an unsigned installer, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**.
 
 ---
 
 ## How Updates Work
 
-- **Annual tax bracket changes (2028+):** Edit Federal, NYS, and NYC brackets, standard deductions, SALT caps, and NY pension exclusions directly inside **Setup & Tax Rules → Edit Tax Brackets & Statutory Constants** — no reinstall needed!
+- **Annual tax bracket changes (2028+):** New years start from the latest official brackets in the app and **automatically upgrade** when an app update adds official brackets for that year (unless you edited them manually). You can also edit Federal, NYS, and NYC brackets, standard deductions, SALT caps, and NY pension exclusions directly inside **Setup & Tax Rules → Edit Tax Brackets & Statutory Constants** — no reinstall needed!
 - **App updates & bug fixes:** Whenever a new version tag (e.g., `v1.1.0`) is pushed to GitHub, GitHub Actions builds and publishes a new Release with `latest.yml`. Installed copies automatically check in the background on startup (silently if offline) and display a **1-click update banner** when a newer version is ready — or click **Setup & Tax Rules → Check for Updates** anytime.
 
 ---
 
-## What's Built In (Official 2027 MFJ Rules)
+## What's Built In (Official 2026 & 2027 MFJ Rules)
 
 All numbers are editable directly inside **Setup & Tax Rules** (no code or JSON editing needed):
 
-- **Federal (IRS Rev. Proc. 2026-35 + OBBBA / P.L. 119-21):**
+- **Federal (IRS Rev. Proc. 2025-32 / 2026-35 + OBBBA / P.L. 119-21):**
+  - 2026 Standard Deduction: `$32,200` (`+$1,650`/spouse 65+); SALT Cap `$40,400` phasing out above `$505,000` MAGI; SGO credit starts in 2027 (`$0` cap in 2026).
   - 2027 Standard Deduction: `$33,200` (`+$1,700` per spouse age 65+; plus optional OBBBA `$6,000`/spouse senior bonus phasing out above `$150,000` MAGI).
-  - 2027 Ordinary Brackets (10%–37%) and LTCG/Qualified Dividend Brackets (0%/15%/20%).
+  - Ordinary Brackets (10%–37%) and LTCG/Qualified Dividend Brackets (0%/15%/20%).
   - 2027 OBBBA SALT Cap: `$40,804`, phasing down by `30%` of MAGI over `$510,050` to a `$10,000` floor.
   - 2027 Federal Scholarship Tax Credit (SGO, § 25F): nonrefundable credit up to `$1,700`/spouse (`$3,400` MFJ via 2 separate gifts), plus catch-all Other Federal Tax Credits (e.g., Foreign Tax Credit).
   - Optional toggles for Advanced Investment Mode (qualified dividends, US Treasury, muni bonds), 3.8% NIIT, 0.5% charitable AGI floor, and a fixed Federal deduction override to match an existing spreadsheet.
-- **New York State (NY Tax Law § 601(a) 2027 cuts):**
-  - 2027 rates from `3.8%` to `10.9%`, Standard Deduction `$16,050`, `$20,000` per-spouse pension/annuity/IRA exclusion (automatically rolls unused room to that spouse's IRA withdrawals!), 100% Social Security exemption, and optional NY Tax Benefit Recapture (Form IT-201).
+- **New York State (NY Tax Law § 601(a) 2026 & 2027 rates):**
+  - 2026 rates `3.9%–10.9%` and 2027 rates `3.8%–10.9%`, Standard Deduction `$16,050`, `$20,000` per-spouse private pension exclusion, 100% Social Security exemption, and optional NY Tax Benefit Recapture (Form IT-201).
 - **New York City:**
   - Resident rates (`3.078%` to `3.876%`). Always displays the exact **NYS vs. NYC box split** for combined **Form IT-2105** online payments.
 
@@ -48,11 +49,11 @@ All numbers are editable directly inside **Setup & Tax Rules** (no code or JSON 
 
 ## Features
 
-1. **Overview & Quarterly Plan:** Live projected Federal/NYS/NYC taxes, Safe Harbor status (90% current year vs 100%/110% prior year), Q1–Q4 payment cards with paid checkboxes & confirmation numbers, and a Federal bracket visual meter.
-2. **Income & Deductions:** Bucket 1A pensions (plus collapsible future Social Security & RMDs), Bucket 1B brokerage dividends/CDs/bank interest (planned estimate + optional actual override), Bucket 1C one-off edge items & realized gains/losses (`-$3,000` annual loss cap + carryforward), deductions, and prior-year Safe Harbor inputs.
-3. **IRA Withdrawal & Withholding Calculator:** Binary-search solver for exact **Net Cash → Gross Withdrawal** (or reverse Gross → Net) handling bracket jumps, SALT cap phaseout, and NY recapture — complete with whole-percent brokerage screen shortcuts and a one-click recording dialog.
+1. **Overview & Quarterly Plan:** Live projected Federal/NYS/NYC taxes, **At-a-Glance Tax Scorecard** (`Unpaid % < 10%` goal), Safe Harbor status (90% current year vs 100%/110% prior year), Q1–Q4 payment cards with combined NY auto-split entry & PDF receipt reminders, and a Federal bracket visual meter.
+2. **Income & Deductions:** Bucket 1A pensions (with `Act` badges, plus collapsible future Social Security & RMDs), Bucket 1B brokerage dividends/CDs/bank interest (`Est`/`Act` badges + actual override), Bucket 1C one-off edge items, taxable life insurance gains & realized gains/losses (`-$3,000` annual loss cap + carryforward), **Bucket 2 actual IRA withdrawals taken** (inline add/edit/remove with real gross & withholdings), full-year income & taxable income recap, deductions, and prior-year Safe Harbor inputs.
+3. **IRA Withdrawal & Withholding Calculator:** Pure what-if sizing calculator for **Net Cash → Gross Withdrawal** (or reverse Gross → Net) handling bracket jumps, SALT deduction/cap effects (with a clear taxable-income bridge), and NY recapture — complete with whole-percent brokerage screen shortcuts, an optional editable **Copy to Income & Deductions** button, and a link to your baseline withdrawals.
 4. **How It Works & Family Guide:** Plain-English personalized summary, live line-by-line math audit, quarter-by-quarter IRS/NY/Brokerage checklist, editable Family Account Directory, and **Save Printable Guide (PDF)**.
-5. **Setup & Tax Rules:** Household profile, spreadsheet-matching toggles, editable bracket tables, 1-click software updates, offline backup/restore (`.taxbackup`), CSV summary export, and **Rollover to Next Tax Year**.
+5. **Setup & Tax Rules:** Household profile, spreadsheet-matching toggles, editable bracket tables with provenance badges (`Official`, `Placeholder`, `Custom Edited`), **Add 2026 Validation Year**, 1-click software updates, offline backup/restore (`.taxbackup`), CSV summary export, and **Rollover to Next Tax Year**.
 
 ---
 

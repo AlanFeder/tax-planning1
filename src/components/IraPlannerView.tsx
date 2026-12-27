@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Info, Plus } from 'lucide-react';
 import type {
   Bucket2Withdrawal,
   QuarterNumber,
@@ -18,7 +18,7 @@ interface IraPlannerViewProps {
   plan: TaxYearPlan;
   calc: TaxCalculationResult;
   onAddWithdrawal: (entry: Bucket2Withdrawal) => void;
-  onRemoveWithdrawal: (id: string) => void;
+  onNavigate: (view: 'income') => void;
   onNotify: (msg: string) => void;
 }
 
@@ -26,30 +26,32 @@ export function IraPlannerView({
   plan,
   calc,
   onAddWithdrawal,
-  onRemoveWithdrawal,
+  onNavigate,
   onNotify,
 }: IraPlannerViewProps) {
   const [mode, setMode] = useState<'from_net' | 'from_gross'>('from_net');
   const [targetAmount, setTargetAmount] = useState<number>(120000);
-  const [owner, setOwner] = useState<SpouseKey>('spouse1');
-  const [useWholePctInModal, setUseWholePctInModal] = useState(true);
 
-  // Modal state for recording a planned withdrawal
+  // Optional convenience modal for copying a sized withdrawal into Income & Deductions
   const recordDialogRef = useRef<HTMLDialogElement>(null);
   const [isRecordOpen, setIsRecordOpen] = useState(false);
+  const [useWholePctInModal, setUseWholePctInModal] = useState(true);
+
   const [recDate, setRecDate] = useState(todayIsoDate());
   const [recQuarter, setRecQuarter] = useState<QuarterNumber>(1);
+  const [recOwner, setRecOwner] = useState<SpouseKey>('spouse1');
   const [recAccount, setRecAccount] = useState('Traditional IRA');
+  const [recGrossAmount, setRecGrossAmount] = useState(0);
   const [recFedWithheld, setRecFedWithheld] = useState(0);
   const [recNyWithheld, setRecNyWithheld] = useState(0);
   const [recNotes, setRecNotes] = useState('');
 
   const recommendation = useMemo(() => {
     if (mode === 'from_net') {
-      return solveIraWithdrawalFromNetCash(plan, targetAmount, owner);
+      return solveIraWithdrawalFromNetCash(plan, targetAmount);
     }
-    return evaluateIraWithdrawalFromGross(plan, targetAmount, owner);
-  }, [plan, mode, targetAmount, owner]);
+    return evaluateIraWithdrawalFromGross(plan, targetAmount);
+  }, [plan, mode, targetAmount]);
 
   useEffect(() => {
     const dialog = recordDialogRef.current;
@@ -61,12 +63,13 @@ export function IraPlannerView({
     }
   }, [isRecordOpen]);
 
-  const openRecordModal = (preferWhole: boolean) => {
+  const openCopyModal = (preferWhole: boolean) => {
     setUseWholePctInModal(preferWhole);
     setRecDate(todayIsoDate());
-    setRecAccount(
-      `Traditional IRA (${owner === 'spouse1' ? plan.profile.spouse1Name : plan.profile.spouse2Name})`
-    );
+    setRecQuarter(1);
+    setRecOwner('spouse1');
+    setRecAccount('Traditional IRA');
+    setRecGrossAmount(Math.round(recommendation.grossWithdrawal));
     setRecFedWithheld(
       preferWhole
         ? Math.round(recommendation.fedWithholdingWhole)
@@ -85,37 +88,47 @@ export function IraPlannerView({
     setIsRecordOpen(true);
   };
 
-  const handleConfirmRecord = (e: React.FormEvent) => {
+  const handleConfirmCopy = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddWithdrawal({
+    const payload = {
       id: generateId('ira'),
       date: recDate || todayIsoDate(),
       quarter: recQuarter,
-      owner,
+      owner: recOwner,
       accountLabel: recAccount.trim() || 'Traditional IRA',
-      grossAmount: Math.round(recommendation.grossWithdrawal),
-      fedWithholding: Math.round(recFedWithheld),
-      nyWithholding: Math.round(recNyWithheld),
+      grossAmount: Math.round(Math.max(0, recGrossAmount)),
+      fedWithholding: Math.round(Math.max(0, recFedWithheld)),
+      nyWithholding: Math.round(Math.max(0, recNyWithheld)),
       notes: recNotes.trim(),
-    });
+    };
+    onAddWithdrawal(payload);
     setIsRecordOpen(false);
     onNotify(
-      `Recorded ${formatCurrency(recommendation.grossWithdrawal)} IRA withdrawal for Q${recQuarter}.`
+      `Added ${formatCurrency(payload.grossAmount)} IRA withdrawal to Income & Deductions.`
     );
   };
 
   const s1 = plan.profile.spouse1Name;
   const s2 = plan.profile.spouse2Name;
+  const nysRecaptureDelta = Math.max(
+    0,
+    recommendation.afterNysRecapture - recommendation.beforeNysRecapture
+  );
+  const fedTaxableAdded = Math.max(
+    0,
+    recommendation.afterFedTaxable - recommendation.beforeFedTaxable
+  );
 
   return (
     <div>
       <header className="page-header">
         <div>
-          <h1 className="page-title">IRA Withdrawal & Withholding Calculator</h1>
+          <h1 className="page-title">IRA Withdrawal &amp; Withholding Calculator</h1>
           <p className="page-subtitle">
-            Before clicking withdraw at your brokerage, figure out exactly how much to pull and what Federal & NY
-            withholding to enter — automatically accounting for tax bracket jumps
-            {plan.options.enableSaltPhaseout ? ', SALT phaseouts,' : ''} and New York recapture.
+            A <strong>what-if sizing calculator only</strong> — typing numbers here never changes your saved tax plan.
+            See how much to withdraw and what withholding covers its taxes (including bracket jumps
+            {plan.options.enableSaltPhaseout ? ', SALT cap rules,' : ''} and New York recapture), then record whatever
+            actual amount you take on <strong>Income &amp; Deductions</strong>.
           </p>
         </div>
         <div className="badge badge-neutral">
@@ -157,7 +170,7 @@ export function IraPlannerView({
               </div>
             </fieldset>
 
-            <div className="form-grid">
+            <div style={{ maxWidth: '24rem' }}>
               <CurrencyInput
                 id="ira-target-amount"
                 label={
@@ -173,23 +186,12 @@ export function IraPlannerView({
                 value={targetAmount}
                 onChange={setTargetAmount}
               />
-
-              <div className="field">
-                <label htmlFor="ira-owner">Which Spouse&apos;s IRA?</label>
-                <span className="field-hint">
-                  Checks unused room in NY&apos;s $20,000 exclusion.
-                </span>
-                <select
-                  id="ira-owner"
-                  className="select"
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value as SpouseKey)}
-                >
-                  <option value="spouse1">{s1}&apos;s IRA</option>
-                  <option value="spouse2">{s2}&apos;s IRA</option>
-                </select>
-              </div>
             </div>
+            <p className="field-hint spacer-top">
+              New York&apos;s $20,000/spouse pension exclusion is already applied to your pensions, so this
+              calculation works the same for either spouse&apos;s IRA. Actual withdrawals you take — even if a
+              different amount or withholding — are entered under <strong>Bucket 2 on Income &amp; Deductions</strong>.
+            </p>
           </section>
 
           {/* Plain-English Impact & Warnings */}
@@ -201,24 +203,55 @@ export function IraPlannerView({
 
               {recommendation.warnings.length > 0 && (
                 <div className="spacer-bottom" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  {recommendation.warnings.map((w, idx) => (
-                    <div
-                      key={idx}
-                      className={`banner ${w.includes('exempt from NYS') ? 'banner-green' : 'banner-amber'}`}
-                      style={{ marginBottom: 0 }}
-                    >
-                      <div className="banner-content">
-                        {w.includes('exempt from NYS') ? (
-                          <CheckCircle2 size={18} aria-hidden="true" />
-                        ) : (
-                          <AlertTriangle size={18} aria-hidden="true" />
-                        )}
-                        <span>{w}</span>
+                  {recommendation.warnings.map((w, idx) => {
+                    const isInfo = w.startsWith('Extra Federal SALT Deduction:');
+                    return (
+                      <div
+                        key={idx}
+                        className={`banner ${isInfo ? 'banner-info' : 'banner-amber'}`}
+                        style={{ marginBottom: 0 }}
+                      >
+                        <div className="banner-content">
+                          {isInfo ? (
+                            <Info size={18} aria-hidden="true" />
+                          ) : (
+                            <AlertTriangle size={18} aria-hidden="true" />
+                          )}
+                          <span>{w}</span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
+
+              {/* Federal Deduction / SALT Transparency Bridge */}
+              <div className="deduction-bridge" aria-label="Federal taxable income bridge">
+                <div className="flex-between">
+                  <span className="field-hint">Gross IRA Withdrawal</span>
+                  <strong className="tabular">{formatCurrency(recommendation.grossWithdrawal)}</strong>
+                </div>
+                {Math.abs(recommendation.fedDeductionDelta) >= 1 && (
+                  <div className="flex-between">
+                    <span className="field-hint">
+                      Change in Federal Deduction{' '}
+                      <span className="muted">
+                        ({recommendation.fedDeductionDelta > 0
+                          ? 'extra NY withholding under SALT cap'
+                          : 'SALT cap phaseout'})
+                      </span>
+                    </span>
+                    <strong className="tabular">
+                      {recommendation.fedDeductionDelta > 0 ? '−' : '+'}
+                      {formatCurrency(Math.abs(recommendation.fedDeductionDelta))}
+                    </strong>
+                  </div>
+                )}
+                <div className="flex-between deduction-bridge-total">
+                  <span>Federal Taxable Income Added</span>
+                  <span className="tabular">{formatCurrency(fedTaxableAdded)}</span>
+                </div>
+              </div>
 
               <div className="table-wrap">
                 <table className="data-table">
@@ -243,7 +276,7 @@ export function IraPlannerView({
                       <td colSpan={2}>
                         Total Federal Tax Added
                         <div className="field-hint" style={{ fontWeight: 400 }}>
-                          Includes any SALT phaseout or NIIT effects
+                          Includes any SALT cap / phaseout or NIIT effects
                         </div>
                       </td>
                       <td className="num">{formatCurrency(recommendation.incrementalFedTax)}</td>
@@ -257,6 +290,14 @@ export function IraPlannerView({
                   <span className="field-hint">Additional NY State Tax:</span>
                   <strong className="tabular">{formatCurrency(recommendation.incrementalNysTax)}</strong>
                 </div>
+                {nysRecaptureDelta > 1 && (
+                  <div className="flex-between spacer-top">
+                    <span className="field-hint muted" style={{ paddingInlineStart: '0.75rem' }}>
+                      Includes NY Tax Benefit Recapture:
+                    </span>
+                    <span className="tabular field-hint">+{formatCurrency(nysRecaptureDelta)}</span>
+                  </div>
+                )}
                 {plan.profile.nycResident && (
                   <div className="flex-between spacer-top">
                     <span className="field-hint">Additional NYC Tax:</span>
@@ -289,7 +330,8 @@ export function IraPlannerView({
                   Brokerage Withdrawal Order Ticket
                 </h2>
                 <p className="field-hint">
-                  Exact numbers to keep this withdrawal tax-neutral for {plan.year}.
+                  Recommended numbers to keep this withdrawal tax-neutral for {plan.year} (override freely at your
+                  brokerage).
                 </p>
               </div>
               <span className="badge badge-green">Live Exact Math</span>
@@ -362,132 +404,63 @@ export function IraPlannerView({
                 type="button"
                 className="btn btn-primary"
                 disabled={recommendation.grossWithdrawal <= 0}
-                onClick={() => openRecordModal(true)}
+                onClick={() => openCopyModal(true)}
               >
                 <Plus size={16} aria-hidden="true" />
-                Record This IRA Withdrawal
+                Copy to Income &amp; Deductions (Editable)
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
                 disabled={recommendation.grossWithdrawal <= 0}
-                onClick={() => openRecordModal(false)}
+                onClick={() => openCopyModal(false)}
               >
-                Record with Exact $
+                Copy Exact $ (Editable)
               </button>
             </div>
           </section>
         </div>
       </div>
 
-      {/* Recorded Bucket 2 Withdrawals Table */}
-      <section className="card spacer-top" aria-labelledby="recorded-ira-heading">
-        <div className="card-header">
+      {/* Read-Only Link Card to Actual Withdrawals on Income & Deductions */}
+      <section className="card spacer-top" aria-labelledby="baseline-ira-heading">
+        <div className="flex-between">
           <div>
-            <h2 id="recorded-ira-heading" className="card-title">
-              Recorded Bucket 2 IRA Withdrawals ({plan.year})
+            <h2 id="baseline-ira-heading" className="card-title">
+              IRA Withdrawals Already in Your Baseline ({plan.year})
             </h2>
             <p className="card-desc">
-              Remember: IRS and NY treat IRA withholding as paid evenly across the entire year, which helps protect
-              you from underpayment penalties even if taken later in the year.
+              {plan.bucket2Withdrawals.length === 0
+                ? `No actual IRA withdrawals are currently entered on Income & Deductions for ${plan.year}.`
+                : `${plan.bucket2Withdrawals.length} withdrawal${plan.bucket2Withdrawals.length === 1 ? '' : 's'} totaling ${formatCurrency(calc.bucket2IraGross)} gross (${formatCurrency(calc.bucket2FedWithholding)} Fed / ${formatCurrency(calc.bucket2NyWithholding)} NY withheld) are already included in the baseline above.`}
             </p>
           </div>
-          <span className="badge badge-neutral">
-            {plan.bucket2Withdrawals.length} recorded
-          </span>
-        </div>
-
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Qtr</th>
-                <th>Spouse / Account</th>
-                <th className="num">Gross</th>
-                <th className="num">Fed Withheld</th>
-                <th className="num">NY Withheld</th>
-                <th className="num">Net Cash</th>
-                <th>Notes</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {plan.bucket2Withdrawals.map((w) => {
-                const net = w.grossAmount - w.fedWithholding - w.nyWithholding;
-                return (
-                  <tr key={w.id}>
-                    <td className="mono">{w.date}</td>
-                    <td>Q{w.quarter}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{w.accountLabel}</div>
-                      <div className="field-hint">{w.owner === 'spouse1' ? s1 : s2}</div>
-                    </td>
-                    <td className="num">{formatCurrency(w.grossAmount)}</td>
-                    <td className="num">{formatCurrency(w.fedWithholding)}</td>
-                    <td className="num">{formatCurrency(w.nyWithholding)}</td>
-                    <td className="num" style={{ fontWeight: 600 }}>
-                      {formatCurrency(net)}
-                    </td>
-                    <td className="field-hint">{w.notes || '—'}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        aria-label={`Delete withdrawal from ${w.date}`}
-                        onClick={() => onRemoveWithdrawal(w.id)}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {plan.bucket2Withdrawals.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="muted">
-                    No Bucket 2 IRA withdrawals recorded yet for {plan.year}. Use the calculator above whenever you
-                    plan a withdrawal.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-            {plan.bucket2Withdrawals.length > 0 && (
-              <tfoot>
-                <tr>
-                  <td colSpan={3}>Total Recorded Withdrawals</td>
-                  <td className="num">{formatCurrency(calc.bucket2IraGross)}</td>
-                  <td className="num">{formatCurrency(calc.bucket2FedWithholding)}</td>
-                  <td className="num">{formatCurrency(calc.bucket2NyWithholding)}</td>
-                  <td className="num">
-                    {formatCurrency(
-                      calc.bucket2IraGross - calc.bucket2FedWithholding - calc.bucket2NyWithholding
-                    )}
-                  </td>
-                  <td colSpan={2} />
-                </tr>
-              </tfoot>
-            )}
-          </table>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => onNavigate('income')}
+          >
+            View / Edit Actual Withdrawals on Income &amp; Deductions
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
         </div>
       </section>
 
-      {/* Native <dialog> for Recording an IRA Withdrawal */}
+      {/* Native <dialog> for Optional Editable Copy to Income & Deductions */}
       <dialog
         ref={recordDialogRef}
         aria-labelledby="record-ira-title"
         onClose={() => setIsRecordOpen(false)}
       >
         <h1 id="record-ira-title" className="dialog-title">
-          Record IRA Withdrawal
+          Copy Withdrawal to Income &amp; Deductions
         </h1>
         <p className="dialog-body">
-          Save this <strong>{formatCurrency(recommendation.grossWithdrawal)}</strong> withdrawal into your{' '}
-          {plan.year} tax plan using {useWholePctInModal ? 'whole-percent' : 'exact dollar'} withholding. You can
-          adjust any number to match your actual brokerage confirmation screen.
+          Pre-filled with {useWholePctInModal ? 'whole-percent' : 'exact dollar'} numbers from the Order Ticket.
+          Adjust any amount to match what you actually took out before adding it to Bucket 2.
         </p>
 
-        <form onSubmit={handleConfirmRecord} className="form-grid">
+        <form onSubmit={handleConfirmCopy} className="form-grid">
           <div className="field">
             <label htmlFor="rec-date">Withdrawal Date</label>
             <input
@@ -514,7 +487,19 @@ export function IraPlannerView({
               <option value={4}>Quarter 4</option>
             </select>
           </div>
-          <div className="field" style={{ gridColumn: '1 / -1' }}>
+          <div className="field">
+            <label htmlFor="rec-owner">Spouse (for your records)</label>
+            <select
+              id="rec-owner"
+              className="select"
+              value={recOwner}
+              onChange={(e) => setRecOwner(e.target.value as SpouseKey)}
+            >
+              <option value="spouse1">{s1}</option>
+              <option value="spouse2">{s2}</option>
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="rec-account">Account Name</label>
             <input
               id="rec-account"
@@ -522,6 +507,14 @@ export function IraPlannerView({
               className="input"
               value={recAccount}
               onChange={(e) => setRecAccount(e.target.value)}
+            />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <CurrencyInput
+              id="rec-gross"
+              label="Gross Withdrawal Amount"
+              value={recGrossAmount}
+              onChange={setRecGrossAmount}
             />
           </div>
           <CurrencyInput
@@ -532,7 +525,7 @@ export function IraPlannerView({
           />
           <CurrencyInput
             id="rec-ny"
-            label="Actual NY State Withholding"
+            label="Actual NY State + City Withholding"
             value={recNyWithheld}
             onChange={setRecNyWithheld}
           />
@@ -557,7 +550,7 @@ export function IraPlannerView({
               Cancel
             </button>
             <button type="submit" className="btn btn-primary">
-              Save Withdrawal to {plan.year} Plan
+              Add to Income &amp; Deductions
             </button>
           </div>
         </form>

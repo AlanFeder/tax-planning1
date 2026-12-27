@@ -45,23 +45,18 @@ describe('IRA Withdrawal Gross-Up & Withholding Solver', () => {
     expect(Math.abs(solvedBack.grossWithdrawal - 165000)).toBeLessThan(0.05);
   });
 
-  it('credits unused $20,000 NY pension exclusion when withdrawing from that spouse IRA', () => {
-    const plan = createBlankPlan(2027);
-    plan.bucket1.pensions = [
-      {
-        id: 'p1',
-        owner: 'spouse1',
-        label: 'S1',
-        annualGross: 0,
-        nyTreatment: 'private_20k',
-        fedWithholding: 0,
-        nyWithholding: 0,
-      },
-    ];
-    plan.bucket1.investmentAccounts[0].plannedAnnual = 200000;
-
-    const rec = evaluateIraWithdrawalFromGross(plan, 30000, 'spouse1');
-    expect(rec.nyPensionExclusionUsedByThisWithdrawal).toBe(20000);
-    expect(rec.warnings.some((w) => w.includes('exempt from NYS tax'))).toBe(true);
+  it('produces identical results for either spouse and exposes SALT deduction delta', () => {
+    const plan = createSample2027Plan();
+    const s1Rec = solveIraWithdrawalFromNetCash(plan, 120000, 'spouse1');
+    const s2Rec = solveIraWithdrawalFromNetCash(plan, 120000, 'spouse2');
+    expect(s1Rec.nyPensionExclusionUsedByThisWithdrawal).toBe(0);
+    expect(s2Rec.nyPensionExclusionUsedByThisWithdrawal).toBe(0);
+    expect(s1Rec.grossWithdrawal).toBe(s2Rec.grossWithdrawal);
+    expect(s1Rec.fedWithholdingExact).toBe(s2Rec.fedWithholdingExact);
+    expect(s1Rec.nyWithholdingExact).toBe(s2Rec.nyWithholdingExact);
+    // Under auto_from_ny, extra NY withholding increases deductible SALT up to the cap
+    expect(s1Rec.saltDeductibleDelta).toBeGreaterThan(0);
+    expect(s1Rec.fedDeductionDelta).toBeCloseTo(s1Rec.saltDeductibleDelta, 2);
+    expect(s1Rec.warnings.some((w) => w.startsWith('Extra Federal SALT Deduction:'))).toBe(true);
   });
 });

@@ -78,6 +78,12 @@ function buildRecommendation(
       beforeSaltCap: before.effectiveSaltCap,
       afterSaltCap: before.effectiveSaltCap,
       saltDeductionLost: 0,
+      beforeFedDeduction: before.fedDeductionUsed,
+      afterFedDeduction: before.fedDeductionUsed,
+      fedDeductionDelta: 0,
+      beforeSaltDeductible: before.saltDeductible,
+      afterSaltDeductible: before.saltDeductible,
+      saltDeductibleDelta: 0,
       beforeNiitTax: before.niitTax,
       afterNiitTax: before.niitTax,
       beforeNysRecapture: before.nysRecaptureTax,
@@ -124,13 +130,11 @@ function buildRecommendation(
     }
   }
 
-  const nyPensionExclusionUsedByThisWithdrawal = round2(
-    owner === 'spouse1'
-      ? Math.max(0, after.nySpouse1PensionExcluded - before.nySpouse1PensionExcluded)
-      : Math.max(0, after.nySpouse2PensionExcluded - before.nySpouse2PensionExcluded)
-  );
+  const nyPensionExclusionUsedByThisWithdrawal = 0;
 
   const saltDeductionLost = round2(Math.max(0, before.effectiveSaltCap - after.effectiveSaltCap));
+  const fedDeductionDelta = round2(after.fedDeductionUsed - before.fedDeductionUsed);
+  const saltDeductibleDelta = round2(after.saltDeductible - before.saltDeductible);
 
   const warnings: string[] = [];
 
@@ -140,6 +144,16 @@ function buildRecommendation(
         before.fedMarginalRate,
         0
       )} into ${formatPercent(after.fedMarginalRate, 0)}. Only the portion above the threshold is taxed at the higher rate.`
+    );
+  }
+
+  if (saltDeductibleDelta > 50) {
+    warnings.push(
+      `Extra Federal SALT Deduction: Because NY tax withheld on this withdrawal counts toward your ${plan.year} itemized SALT deduction (up to the cap), your Federal deduction rises by ${formatCurrency(
+        fedDeductionDelta
+      )}, reducing the federally taxable portion of this withdrawal to ${formatCurrency(
+        after.fedTaxableIncome - before.fedTaxableIncome
+      )}.`
     );
   }
 
@@ -168,17 +182,6 @@ function buildRecommendation(
       `Extra 3.8% Net Investment Income Tax (NIIT) of ${formatCurrency(
         after.niitTax - before.niitTax
       )} is triggered because your MAGI rises over ${formatCurrency(plan.rules.niitThreshold)}.`
-    );
-  }
-
-  if (nyPensionExclusionUsedByThisWithdrawal > 0) {
-    const spouseName = owner === 'spouse1' ? plan.profile.spouse1Name : plan.profile.spouse2Name;
-    warnings.push(
-      `${spouseName} had unused room in New York's ${formatCurrency(
-        plan.rules.nyPensionExclusionPerSpouse
-      )} pension/IRA exclusion, so ${formatCurrency(
-        nyPensionExclusionUsedByThisWithdrawal
-      )} of this withdrawal is exempt from NYS tax.`
     );
   }
 
@@ -215,6 +218,12 @@ function buildRecommendation(
     beforeSaltCap: before.effectiveSaltCap,
     afterSaltCap: after.effectiveSaltCap,
     saltDeductionLost,
+    beforeFedDeduction: before.fedDeductionUsed,
+    afterFedDeduction: after.fedDeductionUsed,
+    fedDeductionDelta,
+    beforeSaltDeductible: before.saltDeductible,
+    afterSaltDeductible: after.saltDeductible,
+    saltDeductibleDelta,
     beforeNiitTax: before.niitTax,
     afterNiitTax: after.niitTax,
     beforeNysRecapture: before.nysRecaptureTax,
@@ -232,7 +241,7 @@ function buildRecommendation(
 export function solveIraWithdrawalFromNetCash(
   plan: TaxYearPlan,
   targetNetCash: number,
-  owner: SpouseKey
+  owner: SpouseKey = 'spouse1'
 ): IraWithdrawalRecommendation {
   const target = Math.max(0, targetNetCash);
   if (target <= 0) {
@@ -279,7 +288,7 @@ export function solveIraWithdrawalFromNetCash(
 export function evaluateIraWithdrawalFromGross(
   plan: TaxYearPlan,
   grossAmount: number,
-  owner: SpouseKey
+  owner: SpouseKey = 'spouse1'
 ): IraWithdrawalRecommendation {
   return buildRecommendation(plan, 'from_gross', owner, Math.max(0, grossAmount), 0);
 }

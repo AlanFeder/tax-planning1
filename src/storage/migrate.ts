@@ -14,6 +14,7 @@ import {
   APP_DATA_VERSION,
   createBlankPlan,
   createDefaultAccountDirectory,
+  getOfficialRulesForYear,
 } from '../engine/defaults';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,9 +87,12 @@ function migrateYearPlan(year: number, rawPlan: Record<string, unknown>): TaxYea
     id: typeof r.id === 'string' ? r.id : `oth-${Math.random().toString(36).slice(2, 7)}`,
     label: typeof r.label === 'string' ? r.label : 'Item',
     category:
-      r.category === 'capital_gain_loss' || r.category === 'deferred_comp'
+      r.category === 'capital_gain_loss' ||
+      r.category === 'deferred_comp' ||
+      r.category === 'life_insurance_gain'
         ? r.category
         : 'other_ordinary',
+    isEstimate: typeof r.isEstimate === 'boolean' ? r.isEstimate : false,
     amount: typeof r.amount === 'number' ? r.amount : 0,
     longTerm: typeof r.longTerm === 'boolean' ? r.longTerm : true,
     fedWithholding: typeof r.fedWithholding === 'number' ? r.fedWithholding : 0,
@@ -122,32 +126,49 @@ function migrateYearPlan(year: number, rawPlan: Record<string, unknown>): TaxYea
     };
   });
 
+  const official = getOfficialRulesForYear(year);
+  const rawCustomized =
+    typeof rawPlan.rulesCustomized === 'boolean' ? rawPlan.rulesCustomized : false;
+  const rawTemplateYear =
+    typeof rawPlan.rulesTemplateYear === 'number' ? rawPlan.rulesTemplateYear : undefined;
+  const shouldAutoUpgradeRules =
+    official.isOfficialExact &&
+    !rawCustomized &&
+    rawTemplateYear !== undefined &&
+    rawTemplateYear !== year;
+
+  const resolvedRules: TaxYearPlan['rules'] = shouldAutoUpgradeRules
+    ? official.rules
+    : {
+        ...base.rules,
+        ...rawRules,
+        fedOrdinaryBrackets: Array.isArray(rawRules.fedOrdinaryBrackets)
+          ? (rawRules.fedOrdinaryBrackets as TaxYearPlan['rules']['fedOrdinaryBrackets'])
+          : base.rules.fedOrdinaryBrackets,
+        fedLtcgBrackets: Array.isArray(rawRules.fedLtcgBrackets)
+          ? (rawRules.fedLtcgBrackets as TaxYearPlan['rules']['fedLtcgBrackets'])
+          : base.rules.fedLtcgBrackets,
+        nysBrackets: Array.isArray(rawRules.nysBrackets)
+          ? (rawRules.nysBrackets as TaxYearPlan['rules']['nysBrackets'])
+          : base.rules.nysBrackets,
+        nysRecaptureBands: Array.isArray(rawRules.nysRecaptureBands)
+          ? (rawRules.nysRecaptureBands as TaxYearPlan['rules']['nysRecaptureBands'])
+          : base.rules.nysRecaptureBands,
+        nycBrackets: Array.isArray(rawRules.nycBrackets)
+          ? (rawRules.nycBrackets as TaxYearPlan['rules']['nycBrackets'])
+          : base.rules.nycBrackets,
+      };
+
   return {
     ...base,
     year,
     isSampleData: typeof rawPlan.isSampleData === 'boolean' ? rawPlan.isSampleData : false,
     lastUpdated: typeof rawPlan.lastUpdated === 'string' ? rawPlan.lastUpdated : base.lastUpdated,
+    rulesTemplateYear: shouldAutoUpgradeRules ? year : (rawTemplateYear ?? official.templateYear),
+    rulesCustomized: shouldAutoUpgradeRules ? false : rawCustomized,
     profile: { ...base.profile, ...rawProfile } as TaxYearPlan['profile'],
     options: { ...base.options, ...rawOptions } as TaxYearPlan['options'],
-    rules: {
-      ...base.rules,
-      ...rawRules,
-      fedOrdinaryBrackets: Array.isArray(rawRules.fedOrdinaryBrackets)
-        ? (rawRules.fedOrdinaryBrackets as TaxYearPlan['rules']['fedOrdinaryBrackets'])
-        : base.rules.fedOrdinaryBrackets,
-      fedLtcgBrackets: Array.isArray(rawRules.fedLtcgBrackets)
-        ? (rawRules.fedLtcgBrackets as TaxYearPlan['rules']['fedLtcgBrackets'])
-        : base.rules.fedLtcgBrackets,
-      nysBrackets: Array.isArray(rawRules.nysBrackets)
-        ? (rawRules.nysBrackets as TaxYearPlan['rules']['nysBrackets'])
-        : base.rules.nysBrackets,
-      nysRecaptureBands: Array.isArray(rawRules.nysRecaptureBands)
-        ? (rawRules.nysRecaptureBands as TaxYearPlan['rules']['nysRecaptureBands'])
-        : base.rules.nysRecaptureBands,
-      nycBrackets: Array.isArray(rawRules.nycBrackets)
-        ? (rawRules.nycBrackets as TaxYearPlan['rules']['nycBrackets'])
-        : base.rules.nycBrackets,
-    },
+    rules: resolvedRules,
     bucket1: {
       pensions,
       socialSecurity,

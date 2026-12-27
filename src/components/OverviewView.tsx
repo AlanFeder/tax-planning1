@@ -129,6 +129,19 @@ export function OverviewView({
         </div>
       )}
 
+      {plan.rulesTemplateYear && plan.rulesTemplateYear !== plan.year && (
+        <div className="banner banner-info" role="status">
+          <div className="banner-content">
+            <Info size={18} aria-hidden="true" />
+            <div>
+              <strong>Placeholder Tax Brackets:</strong> Using {plan.rulesTemplateYear} tax brackets as a
+              placeholder until official {plan.year} rules are published. You can update them anytime in{' '}
+              <strong>Setup &amp; Tax Rules</strong> or via an app update.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top 4-metric Summary Strip */}
       <section className="kpi-grid" aria-label="Annual tax summary">
         <div className="kpi-card">
@@ -169,6 +182,111 @@ export function OverviewView({
                   calc.fedSafeHarbor.shortfallToSafeHarbor + calc.nySafeHarbor.shortfallToSafeHarbor
                 )} toward safe harbor.`}
           </span>
+        </div>
+      </section>
+
+      {/* At-a-Glance Tax Scorecard (matches classic spreadsheet rows + Unpaid % goal) */}
+      <section className="card" aria-labelledby="scorecard-heading">
+        <div className="card-header">
+          <div>
+            <h2 id="scorecard-heading" className="card-title">
+              At-a-Glance Tax Scorecard ({plan.year})
+            </h2>
+            <p className="card-desc">
+              Shows how much of your projected tax is already covered by withholding and quarterly payments — aiming to
+              keep <strong>Unpaid % under 10%</strong> (90%+ paid).
+            </p>
+          </div>
+          <span
+            className={`badge ${
+              calc.fedUnpaidPct <= 0.10001 && calc.nyUnpaidPct <= 0.10001 ? 'badge-green' : 'badge-amber'
+            }`}
+          >
+            {calc.fedUnpaidPct <= 0.10001 && calc.nyUnpaidPct <= 0.10001
+              ? 'Both Under 10% Unpaid'
+              : 'Above 10% Unpaid Target'}
+          </span>
+        </div>
+
+        <div className="table-wrap">
+          <table className="data-table scorecard-table">
+            <thead>
+              <tr>
+                <th>Jurisdiction</th>
+                <th className="num">Taxes Due</th>
+                <th className="num">Pension W/H</th>
+                <th className="num">IRA &amp; Other W/H</th>
+                <th className="num">Quarterly Paid</th>
+                <th className="num">Total Paid</th>
+                <th className="num">Remaining</th>
+                <th className="num">Unpaid % (Goal &lt;10%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Federal (IRS)</strong>
+                </td>
+                <td className="num">{formatCurrency(calc.fedTotalTax)}</td>
+                <td className="num">{formatCurrency(calc.pensionFedWithholding)}</td>
+                <td className="num">{formatCurrency(calc.nonPensionFedWithholding)}</td>
+                <td className="num">{formatCurrency(calc.fedQuarterlyPaidTotal)}</td>
+                <td className="num" style={{ fontWeight: 600 }}>
+                  {formatCurrency(calc.fedTotalPaidAndWithheld)}
+                </td>
+                <td className="num">{formatCurrency(calc.fedRemainingToPay)}</td>
+                <td className="num">
+                  <span className={`badge ${calc.fedUnpaidPct <= 0.10001 ? 'badge-green' : 'badge-amber'}`}>
+                    {formatPercent(calc.fedUnpaidPct, 1)} unpaid
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>{plan.profile.nycResident ? 'NY State & City' : 'NY State'}</strong>
+                </td>
+                <td className="num">{formatCurrency(calc.nyTotalTax)}</td>
+                <td className="num">{formatCurrency(calc.pensionNyWithholding)}</td>
+                <td className="num">{formatCurrency(calc.nonPensionNyWithholding)}</td>
+                <td className="num">{formatCurrency(calc.nyQuarterlyCombinedPaidTotal)}</td>
+                <td className="num" style={{ fontWeight: 600 }}>
+                  {formatCurrency(calc.nyTotalPaidAndWithheld)}
+                </td>
+                <td className="num">{formatCurrency(calc.nyCombinedRemainingToPay)}</td>
+                <td className="num">
+                  <span className={`badge ${calc.nyUnpaidPct <= 0.10001 ? 'badge-green' : 'badge-amber'}`}>
+                    {formatPercent(calc.nyUnpaidPct, 1)} unpaid
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              {(() => {
+                const totalUnpaidPct =
+                  calc.totalTaxAllJurisdictions > 0
+                    ? Math.max(0, calc.totalRemainingToPay / calc.totalTaxAllJurisdictions)
+                    : 0;
+                return (
+                  <tr>
+                    <td>Total Combined</td>
+                    <td className="num">{formatCurrency(calc.totalTaxAllJurisdictions)}</td>
+                    <td className="num">
+                      {formatCurrency(calc.pensionFedWithholding + calc.pensionNyWithholding)}
+                    </td>
+                    <td className="num">
+                      {formatCurrency(calc.nonPensionFedWithholding + calc.nonPensionNyWithholding)}
+                    </td>
+                    <td className="num">
+                      {formatCurrency(calc.fedQuarterlyPaidTotal + calc.nyQuarterlyCombinedPaidTotal)}
+                    </td>
+                    <td className="num">{formatCurrency(calc.totalPaidAndWithheld)}</td>
+                    <td className="num">{formatCurrency(calc.totalRemainingToPay)}</td>
+                    <td className="num">{formatPercent(totalUnpaidPct, 1)} unpaid</td>
+                  </tr>
+                );
+              })()}
+            </tfoot>
+          </table>
         </div>
       </section>
 
@@ -255,6 +373,7 @@ export function OverviewView({
           {calc.quarterlyPlan.map((qRec) => {
             const qp = plan.quarterlyPayments.find((x) => x.quarter === qRec.quarter)!;
             const bothPaid = qRec.fedPaid && qRec.nyPaid;
+            const nysRatio = calc.nyTotalTax > 0 ? calc.nysTax / calc.nyTotalTax : 0.65;
             return (
               <article key={qRec.quarter} className="quarter-card" aria-label={`Quarter ${qRec.quarter}`}>
                 <div className="quarter-head">
@@ -327,6 +446,7 @@ export function OverviewView({
                             onUpdateQuarter(qp.quarter, { fedConfirmation: e.target.value })
                           }
                         />
+                        <span className="field-hint">Save PDF receipt in your tax folder.</span>
                       </div>
                     </div>
                   )}
@@ -370,6 +490,25 @@ export function OverviewView({
                   </label>
                   {qp.nyPaid && (
                     <div className="paid-details-grid">
+                      {plan.profile.nycResident && (
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <CurrencyInput
+                            id={`q${qp.quarter}-ny-combined`}
+                            label="Combined NY Paid (Auto-Splits)"
+                            hint="Enter one combined NY total to split automatically, or adjust State/City below."
+                            value={qp.nyActualStateAmount + qp.nyActualCityAmount}
+                            onChange={(v) => {
+                              const rounded = Math.max(0, Math.round(v));
+                              const stateAmt = Math.round(rounded * nysRatio);
+                              const cityAmt = Math.max(0, rounded - stateAmt);
+                              onUpdateQuarter(qp.quarter, {
+                                nyActualStateAmount: stateAmt,
+                                nyActualCityAmount: cityAmt,
+                              });
+                            }}
+                          />
+                        </div>
+                      )}
                       <CurrencyInput
                         id={`q${qp.quarter}-nys-amt`}
                         label="NYS Paid"
@@ -408,6 +547,7 @@ export function OverviewView({
                             onUpdateQuarter(qp.quarter, { nyConfirmation: e.target.value })
                           }
                         />
+                        <span className="field-hint">Save PDF receipt in your tax folder.</span>
                       </div>
                     </div>
                   )}

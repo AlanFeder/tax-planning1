@@ -58,11 +58,11 @@ export default function App() {
     dataPath: 'Loading local storage...',
     backupCount: 0,
     offlineEnforced: true,
-    appVersion: '1.0.0',
+    appVersion: '1.1.0',
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
-    currentVersion: '1.0.0',
+    currentVersion: '1.1.0',
     canAutoUpdate: false,
     message: 'Ready to check for updates.',
   });
@@ -185,15 +185,27 @@ export default function App() {
     [updateActivePlan]
   );
 
-  const handleRemoveWithdrawal = useCallback(
-    (id: string) => {
-      updateActivePlan((prev) => ({
-        ...prev,
-        bucket2Withdrawals: prev.bucket2Withdrawals.filter((w) => w.id !== id),
-      }));
-      notify('Removed IRA withdrawal from plan.');
+  const handleAddValidationYear = useCallback(
+    (year: number) => {
+      setData((prev) => {
+        if (!prev) return prev;
+        if (prev.years[year]) {
+          return { ...prev, activeYear: year };
+        }
+        const blank = createBlankPlan(year);
+        return {
+          ...prev,
+          activeYear: year,
+          years: {
+            ...prev.years,
+            [year]: blank,
+          },
+        };
+      });
+      setActiveView('overview');
+      notify(`Switched to ${year} validation plan (official ${year} rules loaded).`);
     },
-    [updateActivePlan, notify]
+    [notify]
   );
 
   const handleChangeDirectory = useCallback((next: AccountDirectoryEntry[]) => {
@@ -493,6 +505,7 @@ export default function App() {
             plan={activePlan}
             calc={calc}
             onChangePlan={updateActivePlan}
+            onNavigate={(view) => setActiveView(view)}
           />
         )}
 
@@ -501,7 +514,7 @@ export default function App() {
             plan={activePlan}
             calc={calc}
             onAddWithdrawal={handleAddWithdrawal}
-            onRemoveWithdrawal={handleRemoveWithdrawal}
+            onNavigate={(view) => setActiveView(view)}
             onNotify={notify}
           />
         )}
@@ -523,7 +536,9 @@ export default function App() {
             calc={calc}
             storageStatus={storageStatus}
             updateStatus={updateStatus}
+            availableYears={availableYears}
             onChangePlan={updateActivePlan}
+            onAddYear={handleAddValidationYear}
             onRolloverYear={handleRolloverYear}
             onResetBlank={handleResetBlank}
             onLoadSample={handleLoadSample}

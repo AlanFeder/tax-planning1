@@ -104,4 +104,71 @@ describe('Schema Migration (migrateAppData)', () => {
     expect(migrateAppData('bad')).toBeNull();
     expect(migrateAppData({ version: 1, activeYear: 2027, years: {} })).toBeNull();
   });
+
+  it('auto-upgrades uncustomized placeholder rules when official rules exist for that year', () => {
+    const payload = {
+      version: 1,
+      activeYear: 2027,
+      years: {
+        2027: {
+          year: 2027,
+          rulesTemplateYear: 2026,
+          rulesCustomized: false,
+          rules: {
+            fedStandardDeduction: 32200,
+            saltCap: 40400,
+            fedSgoCreditCap: 0,
+          },
+          bucket1: {
+            pensions: [{ id: 'p1', owner: 'spouse1', label: 'My Pension', annualGross: 35000 }],
+          },
+        },
+      },
+    };
+
+    const migrated = migrateAppData(payload)!;
+    const plan = migrated.years[2027];
+    expect(plan.rulesTemplateYear).toBe(2027);
+    expect(plan.rulesCustomized).toBe(false);
+    expect(plan.rules.fedStandardDeduction).toBe(33200);
+    expect(plan.rules.saltCap).toBe(40804);
+    expect(plan.rules.fedSgoCreditCap).toBe(3400);
+    // User entries untouched
+    expect(plan.bucket1.pensions[0].annualGross).toBe(35000);
+  });
+
+  it('preserves customized rules and migrates life_insurance_gain and isEstimate', () => {
+    const payload = {
+      version: 1,
+      activeYear: 2027,
+      years: {
+        2027: {
+          year: 2027,
+          rulesTemplateYear: 2026,
+          rulesCustomized: true,
+          rules: {
+            fedStandardDeduction: 35000,
+          },
+          bucket1: {
+            otherItems: [
+              {
+                id: 'li-1',
+                label: 'Policy Cash-In Gain',
+                category: 'life_insurance_gain',
+                isEstimate: true,
+                amount: 12000,
+              },
+            ],
+          },
+        },
+      },
+    };
+
+    const migrated = migrateAppData(payload)!;
+    const plan = migrated.years[2027];
+    expect(plan.rulesCustomized).toBe(true);
+    expect(plan.rules.fedStandardDeduction).toBe(35000);
+    expect(plan.bucket1.otherItems[0].category).toBe('life_insurance_gain');
+    expect(plan.bucket1.otherItems[0].isEstimate).toBe(true);
+  });
 });

@@ -1,5 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import type {
+  Bucket2Withdrawal,
   InvestmentAccountEntry,
   InvestmentCategory,
   OtherIncomeItem,
@@ -13,19 +14,21 @@ import type {
   TaxCalculationResult,
   TaxYearPlan,
 } from '../types/tax';
-import { formatCurrency, generateId } from '../utils/format';
+import { formatCurrency, generateId, todayIsoDate } from '../utils/format';
 import { CurrencyInput } from './CurrencyInput';
 
 interface IncomeDeductionsViewProps {
   plan: TaxYearPlan;
   calc: TaxCalculationResult;
   onChangePlan: (updater: (prev: TaxYearPlan) => TaxYearPlan) => void;
+  onNavigate: (view: 'ira') => void;
 }
 
 export function IncomeDeductionsView({
   plan,
   calc,
   onChangePlan,
+  onNavigate,
 }: IncomeDeductionsViewProps) {
   const s1 = plan.profile.spouse1Name;
   const s2 = plan.profile.spouse2Name;
@@ -219,6 +222,7 @@ export function IncomeDeductionsView({
             id: generateId('oth'),
             label: category === 'capital_gain_loss' ? 'Realized Gain / Loss' : 'Additional Item',
             category,
+            isEstimate: false,
             amount: 0,
             longTerm: true,
             fedWithholding: 0,
@@ -241,6 +245,42 @@ export function IncomeDeductionsView({
     }));
   };
 
+  const addIraWithdrawal = () => {
+    onChangePlan((prev) => ({
+      ...prev,
+      bucket2Withdrawals: [
+        ...prev.bucket2Withdrawals,
+        {
+          id: generateId('ira'),
+          date: todayIsoDate(),
+          quarter: 1,
+          owner: 'spouse1',
+          accountLabel: 'Traditional IRA',
+          grossAmount: 0,
+          fedWithholding: 0,
+          nyWithholding: 0,
+          notes: '',
+        },
+      ],
+    }));
+  };
+
+  const updateIraWithdrawal = (id: string, patch: Partial<Bucket2Withdrawal>) => {
+    onChangePlan((prev) => ({
+      ...prev,
+      bucket2Withdrawals: prev.bucket2Withdrawals.map((w) =>
+        w.id === id ? { ...w, ...patch } : w
+      ),
+    }));
+  };
+
+  const removeIraWithdrawal = (id: string) => {
+    onChangePlan((prev) => ({
+      ...prev,
+      bucket2Withdrawals: prev.bucket2Withdrawals.filter((w) => w.id !== id),
+    }));
+  };
+
   const totalPenFedWh = plan.bucket1.pensions.reduce((s, p) => s + (p.fedWithholding || 0), 0);
   const totalPenNyWh = plan.bucket1.pensions.reduce((s, p) => s + (p.nyWithholding || 0), 0);
 
@@ -248,14 +288,15 @@ export function IncomeDeductionsView({
     <div>
       <header className="page-header">
         <div>
-          <h1 className="page-title">Income & Deductions ({plan.year})</h1>
+          <h1 className="page-title">Income &amp; Deductions ({plan.year})</h1>
           <p className="page-subtitle">
             Enter your steady <strong>Bucket 1</strong> income (pensions, dividends, CDs, bank interest, and small
-            actual items as they happen). Changes save automatically to this computer.
+            one-off items) plus any actual <strong>Bucket 2</strong> IRA withdrawals you take during the year. Changes
+            save automatically to this computer.
           </p>
         </div>
         <div className="badge badge-neutral">
-          Bucket 1 Federal Income: {formatCurrency(calc.bucket1GrossFedIncome)}
+          Total Projected Income (AGI): {formatCurrency(calc.federalAgi)}
         </div>
       </header>
 
@@ -323,15 +364,18 @@ export function IncomeDeductionsView({
                     </select>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  aria-label={`Remove ${p.label}`}
-                  onClick={() => removePension(p.id)}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                  Remove
-                </button>
+                <div className="row-status-group">
+                  <span className="badge badge-green">Act</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-label={`Remove ${p.label}`}
+                    onClick={() => removePension(p.id)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
               </div>
               <div className="ledger-row-fields">
                 <CurrencyInput
@@ -456,7 +500,7 @@ export function IncomeDeductionsView({
               <div>
                 <h3 className="card-title">Required Minimum Distributions (RMDs)</h3>
                 <p className="field-hint">
-                  Eligible for unused portion of each spouse&apos;s $20,000 NY exclusion.
+                  Taxable for Federal, NY State, and NYC (NY&apos;s $20,000 exclusion is already used by pensions).
                 </p>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={addRmd}>
@@ -586,15 +630,22 @@ export function IncomeDeductionsView({
                     </select>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  aria-label={`Remove ${acc.label}`}
-                  onClick={() => removeInv(acc.id)}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                  Remove
-                </button>
+                <div className="row-status-group">
+                  <span
+                    className={`badge ${acc.actualOverride !== null ? 'badge-green' : 'badge-amber'}`}
+                  >
+                    {acc.actualOverride !== null ? 'Act' : 'Est'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-label={`Remove ${acc.label}`}
+                    onClick={() => removeInv(acc.id)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
               </div>
 
               <div className="ledger-row-fields">
@@ -677,8 +728,10 @@ export function IncomeDeductionsView({
               Bucket 1C · Realized Capital Gains / Losses & One-Off Items
             </h2>
             <p className="card-desc">
-              Log small actuals as they happen (like deferred comp payouts with small withholdings, or stock sales).
-              Net capital losses are automatically capped at <strong>-$3,000/year</strong> with excess carried forward.
+              Log small actuals as they happen (like deferred comp payouts with small withholdings, taxable life
+              insurance gains, or stock sales). <strong>For brokerage sales or life insurance cash-outs, enter only
+              the taxable gain or loss — not the full withdrawal amount.</strong> Net capital losses are automatically
+              capped at <strong>-$3,000/year</strong> with excess carried forward.
             </p>
           </div>
           <div className="flex-row">
@@ -748,8 +801,21 @@ export function IncomeDeductionsView({
                       }
                     >
                       <option value="deferred_comp">Deferred Comp</option>
+                      <option value="life_insurance_gain">Life Insurance Gain (Taxable Portion)</option>
                       <option value="other_ordinary">Other Ordinary</option>
                       <option value="capital_gain_loss">Capital Gain / Loss</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`oth-status-${item.id}`}>Status</label>
+                    <select
+                      id={`oth-status-${item.id}`}
+                      className="select"
+                      value={item.isEstimate ? 'est' : 'act'}
+                      onChange={(e) => updateOther(item.id, { isEstimate: e.target.value === 'est' })}
+                    >
+                      <option value="act">Actual</option>
+                      <option value="est">Estimate</option>
                     </select>
                   </div>
                   <div className="field">
@@ -769,15 +835,20 @@ export function IncomeDeductionsView({
                     </select>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  aria-label={`Remove ${item.label}`}
-                  onClick={() => removeOther(item.id)}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                  Remove
-                </button>
+                <div className="row-status-group">
+                  <span className={`badge ${item.isEstimate ? 'badge-amber' : 'badge-green'}`}>
+                    {item.isEstimate ? 'Est' : 'Act'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-label={`Remove ${item.label}`}
+                    onClick={() => removeOther(item.id)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
               </div>
               <div className="ledger-row-fields">
                 <CurrencyInput
@@ -805,6 +876,244 @@ export function IncomeDeductionsView({
           {plan.bucket1.otherItems.length === 0 && (
             <p className="muted">No one-off items or stock gains/losses recorded for {plan.year}.</p>
           )}
+        </div>
+      </section>
+
+      {/* Bucket 2: Elective IRA Withdrawals Actually Taken */}
+      <section className="card" aria-labelledby="bucket2-heading">
+        <div className="card-header">
+          <div>
+            <h2 id="bucket2-heading" className="card-title">
+              Bucket 2 · Elective IRA Withdrawals Taken ({plan.year})
+            </h2>
+            <p className="card-desc">
+              Enter the actual IRA withdrawals you take during {plan.year} — using the real gross amount and actual
+              Federal &amp; NY withholdings you chose (even if different from the calculator&apos;s recommendation).
+              Any difference automatically flows into your Remaining balance and upcoming quarterly payments (such as
+              January Q4).
+            </p>
+          </div>
+          <div className="flex-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => onNavigate('ira')}
+            >
+              Size a Withdrawal (Calculator)
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={addIraWithdrawal}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Add IRA Withdrawal
+            </button>
+          </div>
+        </div>
+
+        <div className="ledger-list">
+          {plan.bucket2Withdrawals.map((w) => {
+            const net = w.grossAmount - w.fedWithholding - w.nyWithholding;
+            return (
+              <div key={w.id} className="ledger-row-card">
+                <div className="ledger-row-top">
+                  <div className="ledger-row-fields">
+                    <div className="field">
+                      <label htmlFor={`ira-date-${w.id}`}>Date</label>
+                      <input
+                        id={`ira-date-${w.id}`}
+                        type="date"
+                        className="input"
+                        value={w.date}
+                        onChange={(e) => updateIraWithdrawal(w.id, { date: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`ira-qtr-${w.id}`}>Quarter</label>
+                      <select
+                        id={`ira-qtr-${w.id}`}
+                        className="select"
+                        value={w.quarter}
+                        onChange={(e) =>
+                          updateIraWithdrawal(w.id, { quarter: Number(e.target.value) as QuarterNumber })
+                        }
+                      >
+                        <option value={1}>Q1</option>
+                        <option value={2}>Q2</option>
+                        <option value={3}>Q3</option>
+                        <option value={4}>Q4</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`ira-own-${w.id}`}>Spouse</label>
+                      <select
+                        id={`ira-own-${w.id}`}
+                        className="select"
+                        value={w.owner}
+                        onChange={(e) => updateIraWithdrawal(w.id, { owner: e.target.value as SpouseKey })}
+                      >
+                        <option value="spouse1">{s1}</option>
+                        <option value="spouse2">{s2}</option>
+                      </select>
+                    </div>
+                    <div className="field span-2">
+                      <label htmlFor={`ira-acct-${w.id}`}>Account</label>
+                      <input
+                        id={`ira-acct-${w.id}`}
+                        type="text"
+                        className="input"
+                        value={w.accountLabel}
+                        onChange={(e) => updateIraWithdrawal(w.id, { accountLabel: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="row-status-group">
+                    <span className="badge badge-green">Act</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      aria-label={`Remove withdrawal from ${w.date || 'IRA'}`}
+                      onClick={() => removeIraWithdrawal(w.id)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Remove
+                    </button>
+                  </div>
+                </div>
+                <div className="ledger-row-fields">
+                  <CurrencyInput
+                    id={`ira-gross-${w.id}`}
+                    label="Gross Withdrawn"
+                    value={w.grossAmount}
+                    onChange={(v) => updateIraWithdrawal(w.id, { grossAmount: v })}
+                  />
+                  <CurrencyInput
+                    id={`ira-fed-${w.id}`}
+                    label="Federal Withheld"
+                    value={w.fedWithholding}
+                    onChange={(v) => updateIraWithdrawal(w.id, { fedWithholding: v })}
+                  />
+                  <CurrencyInput
+                    id={`ira-ny-${w.id}`}
+                    label="NY State + City Withheld"
+                    value={w.nyWithholding}
+                    onChange={(v) => updateIraWithdrawal(w.id, { nyWithholding: v })}
+                  />
+                  <div className="field">
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                      Net Cash Deposited
+                    </span>
+                    <div
+                      className="input tabular"
+                      style={{
+                        background: 'var(--accent-forest-soft)',
+                        borderColor: 'var(--accent-forest-border)',
+                        color: 'var(--accent-forest)',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {formatCurrency(net)}
+                    </div>
+                  </div>
+                  <div className="field span-2">
+                    <label htmlFor={`ira-notes-${w.id}`}>Notes (Optional)</label>
+                    <input
+                      id={`ira-notes-${w.id}`}
+                      type="text"
+                      className="input"
+                      placeholder="e.g., Paid lower W/H — cover rest from Dec dividends"
+                      value={w.notes}
+                      onChange={(e) => updateIraWithdrawal(w.id, { notes: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {plan.bucket2Withdrawals.length === 0 && (
+            <p className="muted">
+              No IRA withdrawals recorded yet for {plan.year}. Click &quot;Add IRA Withdrawal&quot; whenever you
+              actually take one.
+            </p>
+          )}
+        </div>
+
+        {plan.bucket2Withdrawals.length > 0 && (
+          <div className="ledger-summary-bar">
+            <span>Total IRA Withdrawals (Bucket 2)</span>
+            <div className="ledger-summary-stats">
+              <span>Gross: {formatCurrency(calc.bucket2IraGross)}</span>
+              <span>Fed Withheld: {formatCurrency(calc.bucket2FedWithholding)}</span>
+              <span>NY Withheld: {formatCurrency(calc.bucket2NyWithholding)}</span>
+              <span style={{ color: 'var(--accent-forest)' }}>
+                Net Cash:{' '}
+                {formatCurrency(
+                  calc.bucket2IraGross - calc.bucket2FedWithholding - calc.bucket2NyWithholding
+                )}
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Full-Year Income & Taxable Income Summary (mirrors top-to-bottom spreadsheet flow) */}
+      <section className="card" aria-labelledby="income-recap-heading">
+        <div className="card-header">
+          <div>
+            <h2 id="income-recap-heading" className="card-title">
+              Full-Year Income &amp; Taxable Income Summary ({plan.year})
+            </h2>
+            <p className="card-desc">
+              Combines Bucket 1 income above plus recorded Bucket 2 IRA withdrawals, then subtracts your deductions
+              and NY exclusions.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onNavigate('ira')}
+          >
+            Open IRA Calculator
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="summary-recap-grid">
+          <div className="summary-recap-tile">
+            <span className="kpi-label">Bucket 1 Income (Fed)</span>
+            <span className="summary-recap-val">{formatCurrency(calc.bucket1GrossFedIncome)}</span>
+            <span className="field-hint">Pensions, dividends, interest &amp; one-off items</span>
+          </div>
+          <div className="summary-recap-tile">
+            <span className="kpi-label">+ Bucket 2 IRA Withdrawals</span>
+            <span className="summary-recap-val">{formatCurrency(calc.bucket2IraGross)}</span>
+            <span className="field-hint">
+              {plan.bucket2Withdrawals.length} recorded withdrawal{plan.bucket2Withdrawals.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="summary-recap-tile highlight">
+            <span className="kpi-label">= Total Income / Federal AGI</span>
+            <span className="summary-recap-val">{formatCurrency(calc.federalAgi)}</span>
+            <span className="field-hint">NY AGI: {formatCurrency(calc.nyAgi)}</span>
+          </div>
+          <div className="summary-recap-tile">
+            <span className="kpi-label">Federal Taxable Income</span>
+            <span className="summary-recap-val">{formatCurrency(calc.fedTaxableIncome)}</span>
+            <span className="field-hint">
+              After {formatCurrency(calc.fedDeductionUsed)} {calc.deductionMethodUsed} deduction
+            </span>
+          </div>
+          <div className="summary-recap-tile">
+            <span className="kpi-label">
+              {plan.profile.nycResident ? 'NY State & City Taxable' : 'NY State Taxable'}
+            </span>
+            <span className="summary-recap-val">{formatCurrency(calc.nyTaxableIncome)}</span>
+            <span className="field-hint">
+              After {formatCurrency(calc.nyTotalSubtractions)} exclusions &amp; {formatCurrency(calc.nyDeductionUsed)} std ded.
+            </span>
+          </div>
         </div>
       </section>
 

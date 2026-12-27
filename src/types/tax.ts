@@ -115,12 +115,17 @@ export interface InvestmentAccountEntry {
   muniExemptPortion: number; // exempt from Federal (and simplified NY note)
 }
 
-export type OtherItemCategory = 'other_ordinary' | 'capital_gain_loss' | 'deferred_comp';
+export type OtherItemCategory =
+  | 'other_ordinary'
+  | 'capital_gain_loss'
+  | 'deferred_comp'
+  | 'life_insurance_gain';
 
 export interface OtherIncomeItem {
   id: string;
   label: string;
   category: OtherItemCategory;
+  isEstimate?: boolean;
   amount: number; // may be negative for capital losses
   longTerm: boolean; // used for capital_gain_loss when advancedInvestmentMode is true
   fedWithholding: number;
@@ -179,6 +184,8 @@ export interface TaxYearPlan {
   year: number;
   isSampleData: boolean;
   lastUpdated: string;
+  rulesTemplateYear?: number;
+  rulesCustomized?: boolean;
   profile: TaxpayerProfile;
   options: TaxEngineOptions;
   rules: TaxYearRules;
@@ -335,12 +342,22 @@ export interface TaxCalculationResult {
   bucket1NyWithholding: number;
   bucket2FedWithholding: number;
   bucket2NyWithholding: number;
+  pensionFedWithholding: number;
+  pensionNyWithholding: number;
+  nonPensionFedWithholding: number;
+  nonPensionNyWithholding: number;
   totalFedWithholding: number;
   totalNyWithholding: number;
   fedQuarterlyPaidTotal: number;
   nyQuarterlyStatePaidTotal: number;
   nyQuarterlyCityPaidTotal: number;
   nyQuarterlyCombinedPaidTotal: number;
+  fedTotalPaidAndWithheld: number;
+  nyTotalPaidAndWithheld: number;
+  fedPaidPct: number;
+  nyPaidPct: number;
+  fedUnpaidPct: number;
+  nyUnpaidPct: number;
   totalPaidAndWithheld: number;
 
   // Remaining Balances
@@ -396,6 +413,12 @@ export interface IraWithdrawalRecommendation {
   beforeSaltCap: number;
   afterSaltCap: number;
   saltDeductionLost: number;
+  beforeFedDeduction: number;
+  afterFedDeduction: number;
+  fedDeductionDelta: number;
+  beforeSaltDeductible: number;
+  afterSaltDeductible: number;
+  saltDeductibleDelta: number;
   beforeNiitTax: number;
   afterNiitTax: number;
   beforeNysRecapture: number;

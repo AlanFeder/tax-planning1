@@ -5,7 +5,7 @@ import {
   computeProgressiveTax,
   computeTaxableSocialSecurityMfj,
 } from '../calculator';
-import { createBlankPlan, create2027Rules } from '../defaults';
+import { create2026Rules, createBlankPlan, create2027Rules, getOfficialRulesForYear } from '../defaults';
 
 describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
   it('computes 2027 Federal MFJ ordinary brackets accurately', () => {
@@ -29,7 +29,7 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
     expect(computeTaxableSocialSecurityMfj(40000, 200000)).toBe(34000);
   });
 
-  it('applies per-spouse $20,000 NY pension/IRA exclusion and rolls unused room to IRA withdrawals', () => {
+  it('applies per-spouse $20,000 NY pension exclusion strictly to pensions (not IRA withdrawals)', () => {
     const plan = createBlankPlan(2027);
     plan.bucket1.pensions = [
       {
@@ -70,11 +70,11 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
 
     const calc = calculateTaxPlan(plan);
     expect(calc.nySpouse1PensionExcluded).toBe(20000);
-    // Spouse 2 had $12k pension + $15k IRA = $27k eligible, capped at $20k exclusion
-    expect(calc.nySpouse2PensionExcluded).toBe(20000);
+    // Spouse 2 pension is $12k -> only $12k excluded; IRA withdrawal does NOT claim unused room
+    expect(calc.nySpouse2PensionExcluded).toBe(12000);
     // NY exempts 100% of federally taxable Social Security
     expect(calc.nySocialSecurityExcluded).toBe(calc.socialSecurityTaxableFed);
-    expect(calc.nyAgi).toBe(40000 + 12000 + 15000 - 40000);
+    expect(calc.nyAgi).toBe(40000 + 12000 + 15000 - 32000);
   });
 
   it('computes 2027 NYS tax benefit recapture matching exact flat 6.85% when fully phased in', () => {
@@ -294,6 +294,95 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
     expect(niitCalc.niitTax).toBeCloseTo(30000 * 0.038, 2);
     expect(niitCalc.fedSgoCreditApplied).toBe(2000);
     expect(niitCalc.fedTotalTax).toBeCloseTo(1140, 2);
+  });
+
+  it('computes scorecard withholding breakdown, paid %, and unpaid % accurately', () => {
+    const plan = createBlankPlan(2027);
+    plan.bucket1.pensions = [
+      {
+        id: 'p1',
+        owner: 'spouse1',
+        label: 'Sample Pension',
+        annualGross: 50000,
+        nyTreatment: 'private_20k',
+        fedWithholding: 3000,
+        nyWithholding: 500,
+      },
+    ];
+    plan.bucket1.investmentAccounts[0].plannedAnnual = 150000;
+    plan.bucket2Withdrawals = [
+      {
+        id: 'w1',
+        date: '2027-04-01',
+        quarter: 1,
+        owner: 'spouse1',
+        accountLabel: 'IRA',
+        grossAmount: 40000,
+        fedWithholding: 9000,
+        nyWithholding: 4000,
+        notes: '',
+      },
+    ];
+    plan.quarterlyPayments[0].fedPaid = true;
+    plan.quarterlyPayments[0].fedActualAmount = 5000;
+    plan.quarterlyPayments[0].nyPaid = true;
+    plan.quarterlyPayments[0].nyActualStateAmount = 2000;
+    plan.quarterlyPayments[0].nyActualCityAmount = 1000;
+
+    const calc = calculateTaxPlan(plan);
+    expect(calc.pensionFedWithholding).toBe(3000);
+    expect(calc.pensionNyWithholding).toBe(500);
+    expect(calc.nonPensionFedWithholding).toBe(9000);
+    expect(calc.nonPensionNyWithholding).toBe(4000);
+    expect(calc.fedTotalPaidAndWithheld).toBe(17000);
+    expect(calc.nyTotalPaidAndWithheld).toBe(7500);
+    expect(calc.fedPaidPct + calc.fedUnpaidPct).toBeCloseTo(1, 6);
+    expect(calc.nyPaidPct + calc.nyUnpaidPct).toBeCloseTo(1, 6);
+  });
+
+  it('treats life_insurance_gain as taxable ordinary income', () => {
+    const plan = createBlankPlan(2027);
+    plan.bucket1.investmentAccounts[0].plannedAnnual = 100000;
+    const base = calculateTaxPlan(plan);
+
+    plan.bucket1.otherItems = [
+      {
+        id: 'li-1',
+        label: 'Life Insurance Taxable Gain',
+        category: 'life_insurance_gain',
+        isEstimate: false,
+        amount: 20000,
+        longTerm: false,
+        fedWithholding: 0,
+        nyWithholding: 0,
+        quarter: 2,
+        notes: '',
+      },
+    ];
+    const withGain = calculateTaxPlan(plan);
+    expect(withGain.otherOrdinaryTotal).toBe(20000);
+    expect(withGain.federalAgi).toBe(base.federalAgi + 20000);
+  });
+
+  it('provides official 2026 rules and falls back cleanly for unannounced future years', () => {
+    const r2026 = create2026Rules();
+    expect(r2026.fedStandardDeduction).toBe(32200);
+    expect(r2026.fedSeniorAdditional).toBe(1650);
+    expect(r2026.saltCap).toBe(40400);
+    expect(r2026.saltPhaseoutStart).toBe(505000);
+    expect(r2026.fedSgoCreditCap).toBe(0);
+    expect(r2026.nysBrackets[0].rate).toBe(0.039);
+    expect(r2026.nysBrackets[3].rate).toBe(0.054);
+    expect(r2026.nysBrackets[4].rate).toBe(0.059);
+
+    const exact2026 = getOfficialRulesForYear(2026);
+    expect(exact2026.isOfficialExact).toBe(true);
+    expect(exact2026.templateYear).toBe(2026);
+
+    const future2028 = getOfficialRulesForYear(2028);
+    expect(future2028.isOfficialExact).toBe(false);
+    expect(future2028.templateYear).toBe(2027);
+    expect(future2028.rules.fedStandardDeduction).toBe(33200);
   });
 });
 

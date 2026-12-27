@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { TaxBracket, TaxCalculationResult, TaxYearPlan } from '../types/tax';
 import type { StorageStatus, UpdateStatus } from '../storage/persistence';
-import { create2027Rules } from '../engine/defaults';
+import { getOfficialRulesForYear } from '../engine/defaults';
 import { CurrencyInput } from './CurrencyInput';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -19,7 +19,9 @@ interface SetupRulesViewProps {
   calc: TaxCalculationResult;
   storageStatus: StorageStatus;
   updateStatus: UpdateStatus;
+  availableYears: number[];
   onChangePlan: (updater: (prev: TaxYearPlan) => TaxYearPlan) => void;
+  onAddYear: (year: number) => void;
   onRolloverYear: () => void;
   onResetBlank: () => void;
   onLoadSample: () => void;
@@ -102,7 +104,9 @@ export function SetupRulesView({
   calc,
   storageStatus,
   updateStatus,
+  availableYears,
   onChangePlan,
+  onAddYear,
   onRolloverYear,
   onResetBlank,
   onLoadSample,
@@ -118,20 +122,42 @@ export function SetupRulesView({
     null | 'reset_rules' | 'rollover' | 'blank' | 'sample'
   >(null);
 
+  const officialForYear = getOfficialRulesForYear(plan.year);
+  const effectiveTemplateYear = plan.rulesTemplateYear ?? officialForYear.templateYear;
+  const rulesLabel = plan.rulesCustomized
+    ? 'Custom Edited Rules'
+    : officialForYear.isOfficialExact && effectiveTemplateYear === plan.year
+      ? `Official ${plan.year} Rules`
+      : `Placeholder (${effectiveTemplateYear} Rules)`;
+  const rulesBadgeClass = plan.rulesCustomized
+    ? 'badge-amber'
+    : officialForYear.isOfficialExact && effectiveTemplateYear === plan.year
+      ? 'badge-green'
+      : 'badge-neutral';
+
   const updateRule = <K extends keyof TaxYearPlan['rules']>(
     key: K,
     val: TaxYearPlan['rules'][K]
   ) => {
     onChangePlan((prev) => ({
       ...prev,
+      rulesCustomized: true,
       rules: { ...prev.rules, [key]: val },
     }));
   };
 
   const handleConfirm = () => {
     if (confirmState === 'reset_rules') {
-      onChangePlan((prev) => ({ ...prev, rules: create2027Rules() }));
-      onNotify('Reset tax brackets and deductions to official 2027 defaults.');
+      const targetYearLabel = officialForYear.isOfficialExact
+        ? `${plan.year}`
+        : `${officialForYear.templateYear} baseline for ${plan.year}`;
+      onChangePlan((prev) => ({
+        ...prev,
+        rules: officialForYear.rules,
+        rulesTemplateYear: officialForYear.templateYear,
+        rulesCustomized: false,
+      }));
+      onNotify(`Reset tax brackets and deductions to official ${targetYearLabel} defaults.`);
     } else if (confirmState === 'rollover') {
       onRolloverYear();
     } else if (confirmState === 'blank') {
@@ -411,13 +437,18 @@ export function SetupRulesView({
       {/* Editable Tax Year Tables */}
       <details className="clean-details">
         <summary>
-          Edit {plan.year} Tax Brackets & Statutory Constants (Advanced / Future Years)
+          Edit {plan.year} Tax Brackets &amp; Statutory Constants (Advanced / Future Years){' '}
+          <span className={`badge ${rulesBadgeClass}`} style={{ marginInlineStart: '0.5rem' }}>
+            {rulesLabel}
+          </span>
         </summary>
 
         <div className="flex-between spacer-bottom">
-          <p className="field-hint">
-            Pre-loaded with official 2027 IRS Rev. Proc. 2026-35, OBBBA, NYS Tax Law § 601, and NYC rates. Edit directly
-            when new-year inflation brackets are released.
+          <p className="field-hint" style={{ maxWidth: '46rem' }}>
+            Pre-loaded with official <strong>2026</strong> (IRS Rev. Proc. 2025-32) and <strong>2027</strong> (IRS
+            Rev. Proc. 2026-35, OBBBA, NYS Tax Law § 601, NYC) rates. Future years (2028+) start from the latest
+            official brackets and automatically upgrade when you install a newer app version — unless you customize
+            them manually here.
           </p>
           <button
             type="button"
@@ -425,7 +456,7 @@ export function SetupRulesView({
             onClick={() => setConfirmState('reset_rules')}
           >
             <RotateCcw size={14} aria-hidden="true" />
-            Reset to Official 2027 Defaults
+            Reset to Official {officialForYear.isOfficialExact ? plan.year : officialForYear.templateYear} Defaults
           </button>
         </div>
 
@@ -462,7 +493,7 @@ export function SetupRulesView({
           />
           <CurrencyInput
             id="rule-ny-pen"
-            label="NY Pension/IRA Exclusion (Per Spouse)"
+            label="NY Pension Exclusion (Per Spouse)"
             value={plan.rules.nyPensionExclusionPerSpouse}
             onChange={(v) => updateRule('nyPensionExclusionPerSpouse', v)}
           />
@@ -596,6 +627,16 @@ export function SetupRulesView({
             <CalendarPlus size={16} aria-hidden="true" />
             Start {plan.year + 1} Tax Year (Rollover)
           </button>
+          {!availableYears.includes(2026) && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onAddYear(2026)}
+            >
+              <CalendarPlus size={16} aria-hidden="true" />
+              Add 2026 Validation Year
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
@@ -617,7 +658,7 @@ export function SetupRulesView({
         open={confirmState !== null}
         title={
           confirmState === 'reset_rules'
-            ? 'Reset tax rules to official 2027 defaults?'
+            ? `Reset tax rules to official ${officialForYear.isOfficialExact ? plan.year : officialForYear.templateYear} defaults?`
             : confirmState === 'rollover'
               ? `Create ${plan.year + 1} tax plan?`
               : confirmState === 'sample'
@@ -626,7 +667,7 @@ export function SetupRulesView({
         }
         description={
           confirmState === 'reset_rules'
-            ? 'Your entered income and payments stay untouched. Only the tax bracket tables and statutory deductions reset to 2027 defaults.'
+            ? `Your entered income and payments stay untouched. Only the tax bracket tables and statutory deductions reset to ${officialForYear.isOfficialExact ? plan.year : officialForYear.templateYear} defaults.`
             : confirmState === 'rollover'
               ? `Your ${plan.year} plan stays saved in the year selector. We will copy steady pensions, accounts, and carry over ${plan.year}'s projected tax (${formatCurrencySimple(calc.fedTotalTax)} Fed / ${formatCurrencySimple(calc.nyTotalTax)} NY) as Safe Harbor baselines for ${plan.year + 1}.`
               : confirmState === 'sample'

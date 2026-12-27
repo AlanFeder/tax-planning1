@@ -121,6 +121,147 @@ export function create2027Rules(): TaxYearRules {
   };
 }
 
+/**
+ * Official 2026 Married Filing Jointly rules:
+ * - Federal: IRS Rev. Proc. 2025-32 (Oct 2025) + OBBBA (P.L. 119-21)
+ * - New York State: NY Tax Law § 601(a) (2026 enacted rates)
+ * - New York City: NY Tax Law § 1304 / § 1304-B resident rates
+ */
+export function create2026Rules(): TaxYearRules {
+  return {
+    fedStandardDeduction: 32200,
+    fedSeniorAdditional: 1650,
+    fedSeniorBonus: 6000,
+    fedSeniorBonusPhaseoutStart: 150000,
+    fedSeniorBonusPhaseoutRate: 0.06,
+    fedOrdinaryBrackets: [
+      { upTo: 24800, rate: 0.1 },
+      { upTo: 100800, rate: 0.12 },
+      { upTo: 211400, rate: 0.22 },
+      { upTo: 403550, rate: 0.24 },
+      { upTo: 512450, rate: 0.32 },
+      { upTo: 768700, rate: 0.35 },
+      { upTo: null, rate: 0.37 },
+    ],
+    fedLtcgBrackets: [
+      { upTo: 98900, rate: 0.0 },
+      { upTo: 613700, rate: 0.15 },
+      { upTo: null, rate: 0.2 },
+    ],
+    niitRate: 0.038,
+    niitThreshold: 250000,
+    saltCap: 40400,
+    saltPhaseoutStart: 505000,
+    saltPhaseoutRate: 0.3,
+    saltFloor: 10000,
+    charityAgiFloorRate: 0.005,
+    capitalLossAnnualLimit: 3000,
+    fedSgoCreditCap: 0, // IRC §25F SGO credit begins in tax year 2027
+    fedSafeHarborPriorLowPct: 1.0,
+    fedSafeHarborPriorHighPct: 1.1,
+    fedSafeHarborHighAgiThreshold: 150000,
+    fedSafeHarborCurrentPct: 0.9,
+    fedUnderpaymentMinBalance: 1000,
+    nyStandardDeduction: 16050,
+    nyPensionExclusionPerSpouse: 20000,
+    nysBrackets: [
+      { upTo: 17150, rate: 0.039 },
+      { upTo: 23600, rate: 0.044 },
+      { upTo: 27900, rate: 0.0515 },
+      { upTo: 161550, rate: 0.054 },
+      { upTo: 323200, rate: 0.059 },
+      { upTo: 2155350, rate: 0.0685 },
+      { upTo: 5000000, rate: 0.0965 },
+      { upTo: 25000000, rate: 0.103 },
+      { upTo: null, rate: 0.109 },
+    ],
+    nysRecaptureBands: [
+      {
+        label: '5.4% Bracket Recapture (NYAGI $107,650–$157,650)',
+        agiThreshold: 107650,
+        phaseInWidth: 50000,
+        targetBracketIndex: 3,
+        useBracketLowerBoundAsTThreshold: false,
+      },
+      {
+        label: '5.9% Bracket Recapture (NYAGI $161,550–$211,550)',
+        agiThreshold: 161550,
+        phaseInWidth: 50000,
+        targetBracketIndex: 4,
+        useBracketLowerBoundAsTThreshold: true,
+      },
+      {
+        label: '6.85% Bracket Recapture (NYAGI $323,200–$373,200)',
+        agiThreshold: 323200,
+        phaseInWidth: 50000,
+        targetBracketIndex: 5,
+        useBracketLowerBoundAsTThreshold: true,
+      },
+      {
+        label: '9.65% Bracket Recapture (NYAGI $2,155,350–$2,205,350)',
+        agiThreshold: 2155350,
+        phaseInWidth: 50000,
+        targetBracketIndex: 6,
+        useBracketLowerBoundAsTThreshold: true,
+      },
+      {
+        label: '10.3% Bracket Recapture (NYAGI $5,000,000–$5,050,000)',
+        agiThreshold: 5000000,
+        phaseInWidth: 50000,
+        targetBracketIndex: 7,
+        useBracketLowerBoundAsTThreshold: true,
+      },
+      {
+        label: '10.9% Flat Top-Rate Recapture (NYAGI over $25,000,000)',
+        agiThreshold: 25000000,
+        phaseInWidth: 1,
+        targetBracketIndex: 8,
+        useBracketLowerBoundAsTThreshold: false,
+      },
+    ],
+    nycBrackets: [
+      { upTo: 21600, rate: 0.03078 },
+      { upTo: 45000, rate: 0.03762 },
+      { upTo: 90000, rate: 0.03819 },
+      { upTo: null, rate: 0.03876 },
+    ],
+    nySafeHarborPriorLowPct: 1.0,
+    nySafeHarborPriorHighPct: 1.1,
+    nySafeHarborHighAgiThreshold: 150000,
+    nySafeHarborCurrentPct: 0.9,
+    nyUnderpaymentMinBalance: 300,
+  };
+}
+
+export const RULES_BY_YEAR: Record<number, () => TaxYearRules> = {
+  2026: create2026Rules,
+  2027: create2027Rules,
+};
+
+export const OFFICIAL_RULE_YEARS = [2026, 2027] as const;
+
+export function getOfficialRulesForYear(year: number): {
+  rules: TaxYearRules;
+  templateYear: number;
+  isOfficialExact: boolean;
+} {
+  const exactFactory = RULES_BY_YEAR[year];
+  if (exactFactory) {
+    return {
+      rules: exactFactory(),
+      templateYear: year,
+      isOfficialExact: true,
+    };
+  }
+  const candidates = OFFICIAL_RULE_YEARS.filter((y) => y <= year);
+  const fallbackYear = candidates.length > 0 ? candidates[candidates.length - 1] : OFFICIAL_RULE_YEARS[0];
+  return {
+    rules: RULES_BY_YEAR[fallbackYear](),
+    templateYear: fallbackYear,
+    isOfficialExact: false,
+  };
+}
+
 export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] {
   return [
     {
@@ -264,6 +405,8 @@ export function createSample2027Plan(): TaxYearPlan {
     year: 2027,
     isSampleData: true,
     lastUpdated: todayIsoDate(),
+    rulesTemplateYear: 2027,
+    rulesCustomized: false,
     profile: {
       spouse1Name: 'Spouse 1',
       spouse2Name: 'Spouse 2',
@@ -361,6 +504,7 @@ export function createSample2027Plan(): TaxYearPlan {
           id: 'oth-1',
           label: 'One-Off Payout (Sample)',
           category: 'deferred_comp',
+          isEstimate: false,
           amount: 1000,
           longTerm: false,
           fedWithholding: 150,
@@ -386,10 +530,13 @@ export function createSample2027Plan(): TaxYearPlan {
 }
 
 export function createBlankPlan(year: number): TaxYearPlan {
+  const official = getOfficialRulesForYear(year);
   return {
     year,
     isSampleData: false,
     lastUpdated: todayIsoDate(),
+    rulesTemplateYear: official.templateYear,
+    rulesCustomized: false,
     profile: {
       spouse1Name: 'Spouse 1',
       spouse2Name: 'Spouse 2',
@@ -412,7 +559,7 @@ export function createBlankPlan(year: number): TaxYearPlan {
       saltInputMode: 'auto_from_ny',
       manualSaltPaid: 0,
     },
-    rules: create2027Rules(),
+    rules: official.rules,
     bucket1: {
       pensions: [
         {
@@ -497,11 +644,20 @@ export function rolloverToNextYear(
   capitalLossCarryforwardOut: number
 ): TaxYearPlan {
   const nextYear = currentPlan.year + 1;
+  const official = getOfficialRulesForYear(nextYear);
+  const useOfficial = official.isOfficialExact || !currentPlan.rulesCustomized;
   return {
     ...structuredClone(currentPlan),
     year: nextYear,
     isSampleData: false,
     lastUpdated: todayIsoDate(),
+    rules: useOfficial ? official.rules : structuredClone(currentPlan.rules),
+    rulesTemplateYear: official.isOfficialExact
+      ? nextYear
+      : currentPlan.rulesCustomized
+        ? currentPlan.rulesTemplateYear ?? official.templateYear
+        : official.templateYear,
+    rulesCustomized: official.isOfficialExact ? false : Boolean(currentPlan.rulesCustomized),
     profile: {
       ...currentPlan.profile,
       priorYearFedTax: Math.round(priorYearFedTax),

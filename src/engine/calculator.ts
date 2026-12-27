@@ -384,14 +384,12 @@ function runCoreTax(plan: TaxYearPlan, includeBucket2: boolean): CoreTaxRun {
   for (const r of bucket1.rmds) {
     const amt = Math.max(0, r.annualGross || 0);
     rmdGross += amt;
-    eligibleBySpouse[r.owner] += amt;
   }
 
   let bucket2IraGross = 0;
   for (const w of activeWithdrawals) {
     const amt = Math.max(0, w.grossAmount || 0);
     bucket2IraGross += amt;
-    eligibleBySpouse[w.owner] += amt;
   }
 
   let socialSecurityGross = 0;
@@ -758,8 +756,17 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
     plan.bucket2Withdrawals.reduce((s, w) => s + Math.max(0, w.nyWithholding || 0), 0)
   );
 
+  const pensionFedWithholding = round2(
+    plan.bucket1.pensions.reduce((s, p) => s + Math.max(0, p.fedWithholding || 0), 0)
+  );
+  const pensionNyWithholding = round2(
+    plan.bucket1.pensions.reduce((s, p) => s + Math.max(0, p.nyWithholding || 0), 0)
+  );
+
   const totalFedWithholding = round2(bucket1FedWithholding + bucket2FedWithholding);
   const totalNyWithholding = round2(bucket1NyWithholding + bucket2NyWithholding);
+  const nonPensionFedWithholding = round2(totalFedWithholding - pensionFedWithholding);
+  const nonPensionNyWithholding = round2(totalNyWithholding - pensionNyWithholding);
 
   // Quarterly paid actuals
   let fedQuarterlyPaidTotal = 0;
@@ -778,20 +785,17 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
   nyQuarterlyCityPaidTotal = round2(nyQuarterlyCityPaidTotal);
   const nyQuarterlyCombinedPaidTotal = round2(nyQuarterlyStatePaidTotal + nyQuarterlyCityPaidTotal);
 
-  const totalPaidAndWithheld = round2(
-    totalFedWithholding + totalNyWithholding + fedQuarterlyPaidTotal + nyQuarterlyCombinedPaidTotal
-  );
+  const fedTotalPaidAndWithheld = round2(totalFedWithholding + fedQuarterlyPaidTotal);
+  const nyTotalPaidAndWithheld = round2(totalNyWithholding + nyQuarterlyCombinedPaidTotal);
+  const totalPaidAndWithheld = round2(fedTotalPaidAndWithheld + nyTotalPaidAndWithheld);
 
   // Remaining full-year balances
-  const fedRemainingToPay = round2(Math.max(0, full.fedTotalTax - totalFedWithholding - fedQuarterlyPaidTotal));
+  const fedRemainingToPay = round2(Math.max(0, full.fedTotalTax - fedTotalPaidAndWithheld));
 
   // Allocate NY withholding proportionally across NYS and NYC based on tax share (for Form IT-2105 split)
   const nysShare = full.nyTotalTax > 0 ? full.nysTax / full.nyTotalTax : 1;
   const nycShare = full.nyTotalTax > 0 ? full.nycTax / full.nyTotalTax : 0;
-  const totalNyRemainingRaw = Math.max(
-    0,
-    full.nyTotalTax - totalNyWithholding - nyQuarterlyCombinedPaidTotal
-  );
+  const totalNyRemainingRaw = Math.max(0, full.nyTotalTax - nyTotalPaidAndWithheld);
   const nysRemainingToPay = round2(
     Math.max(0, full.nysTax - totalNyWithholding * nysShare - nyQuarterlyStatePaidTotal)
   );
@@ -808,6 +812,10 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
   const nyCombinedRemainingToPay = round2(adjNysRemaining + adjNycRemaining);
 
   const totalRemainingToPay = round2(fedRemainingToPay + nyCombinedRemainingToPay);
+  const fedPaidPct = full.fedTotalTax > 0 ? Math.min(1, fedTotalPaidAndWithheld / full.fedTotalTax) : 1;
+  const nyPaidPct = full.nyTotalTax > 0 ? Math.min(1, nyTotalPaidAndWithheld / full.nyTotalTax) : 1;
+  const fedUnpaidPct = full.fedTotalTax > 0 ? Math.max(0, fedRemainingToPay / full.fedTotalTax) : 0;
+  const nyUnpaidPct = full.nyTotalTax > 0 ? Math.max(0, nyCombinedRemainingToPay / full.nyTotalTax) : 0;
 
   // Safe Harbor calculations
   const fedSafeHarbor = computeSafeHarbor(
@@ -909,12 +917,22 @@ export function calculateTaxPlan(plan: TaxYearPlan): TaxCalculationResult {
     bucket1NyWithholding,
     bucket2FedWithholding,
     bucket2NyWithholding,
+    pensionFedWithholding,
+    pensionNyWithholding,
+    nonPensionFedWithholding,
+    nonPensionNyWithholding,
     totalFedWithholding,
     totalNyWithholding,
     fedQuarterlyPaidTotal,
     nyQuarterlyStatePaidTotal,
     nyQuarterlyCityPaidTotal,
     nyQuarterlyCombinedPaidTotal,
+    fedTotalPaidAndWithheld,
+    nyTotalPaidAndWithheld,
+    fedPaidPct,
+    nyPaidPct,
+    fedUnpaidPct,
+    nyUnpaidPct,
     totalPaidAndWithheld,
     fedRemainingToPay,
     nysRemainingToPay: adjNysRemaining,

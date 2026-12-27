@@ -148,12 +148,15 @@ export function FamilyGuideView({
                 <h3 className="card-title">Bucket 2 · Elective IRA Withdrawals</h3>
                 <p className="field-hint spacer-top" style={{ fontSize: '0.9rem' }}>
                   Extra money pulled out of Traditional IRAs only when needed to cover expenses above Bucket 1.
-                  Because we don&apos;t know the total at the start of the year, each withdrawal{' '}
-                  <strong>pays its own taxes</strong> via withholding right on the brokerage screen.
+                  Because we don&apos;t know the total at the start of the year, each withdrawal can{' '}
+                  <strong>pay its own taxes</strong> via withholding right on the brokerage screen.
                 </p>
                 <p className="field-hint spacer-top" style={{ fontSize: '0.9rem' }}>
-                  Bonus: IRS and NY treat IRA tax withholding as paid evenly over all four quarters — so increasing
-                  withholding on a later withdrawal helps protect against underpayment penalties!
+                  If you intentionally withhold less (for example, planning to cover the rest out of December
+                  dividends with your January Q4 payment), just enter your actual gross and withholding under{' '}
+                  <strong>Bucket 2 on Income &amp; Deductions</strong> — the remaining balance automatically flows into
+                  your upcoming quarters. Bonus: IRS and NY treat IRA withholding as paid evenly across all four
+                  quarters!
                 </p>
               </div>
             </div>
@@ -163,9 +166,9 @@ export function FamilyGuideView({
             <h2>3. Key Rules Built Into This Plan</h2>
             <ul className="step-list">
               <li>
-                <strong>New York $20,000 Pension/IRA Exclusion:</strong> Each spouse excludes up to{' '}
-                {formatCurrency(plan.rules.nyPensionExclusionPerSpouse)} of qualifying private pension, RMD, or IRA
-                distributions from New York State & City taxes. (Federal still taxes 100%.)
+                <strong>New York $20,000 Pension Exclusion:</strong> Each spouse excludes up to{' '}
+                {formatCurrency(plan.rules.nyPensionExclusionPerSpouse)} of qualifying private pension income from New
+                York State &amp; City taxes. (Federal still taxes 100%, and IRA withdrawals are taxed separately.)
               </li>
               <li>
                 <strong>One Combined NY/NYC Payment Form:</strong> State and City are filed together on Form IT-2105
@@ -433,7 +436,7 @@ export function FamilyGuideView({
               <li>Apply payment to: <strong>1040ES</strong> · Tax Period: <strong>{plan.year}</strong>.</li>
               <li>Enter the primary spouse&apos;s name/info listed first on Form 1040.</li>
               <li>Enter the recommended Federal amount from the <strong>Overview</strong> tab and submit.</li>
-              <li>Check &quot;Mark Federal payment as paid&quot; in this app and save the confirmation number.</li>
+              <li>Check &quot;Mark Federal payment as paid&quot; in this app, save the confirmation number, and save the PDF receipt in your tax folder.</li>
             </ol>
           </div>
 
@@ -461,7 +464,7 @@ export function FamilyGuideView({
                 Enter the <strong>NYS Box</strong> amount and the <strong>NYC Box</strong> amount separately, using
                 the split shown on each Quarter card on the Overview tab.
               </li>
-              <li>Submit the combined payment and record both amounts & the confirmation number in this app.</li>
+              <li>Submit the combined payment, record the amounts &amp; confirmation number in this app, and save the PDF receipt in your tax folder.</li>
             </ol>
           </div>
 
@@ -469,10 +472,14 @@ export function FamilyGuideView({
             <h3>Step C · Whenever Taking an Elective IRA Withdrawal</h3>
             <ol className="step-list">
               <li>Open the <strong>IRA Withdrawal Calculator</strong> tab in this app.</li>
-              <li>Enter the net cash amount you want deposited into your bank (e.g., $120,000) and pick which spouse&apos;s IRA.</li>
+              <li>Enter the net cash amount you want deposited into your bank (e.g., $120,000).</li>
               <li>Check the <strong>Brokerage Withdrawal Order Ticket</strong> on the right (including the whole-percent shortcut).</li>
-              <li>Enter that Gross Withdrawal, Federal Withholding, and NY State Withholding on your brokerage&apos;s withdrawal screen.</li>
-              <li>Click <strong>Record This IRA Withdrawal</strong> in this app so your year-to-date totals stay exact.</li>
+              <li>Enter that Gross Withdrawal, Federal Withholding, and NY State + City Withholding on your brokerage&apos;s withdrawal screen.</li>
+              <li>
+                Record the actual gross withdrawal and actual Federal &amp; NY withholdings you chose under{' '}
+                <strong>Bucket 2 on the Income &amp; Deductions tab</strong> (or click &quot;Copy to Income &amp;
+                Deductions&quot; from the calculator and adjust any field).
+              </li>
             </ol>
           </div>
         </section>
