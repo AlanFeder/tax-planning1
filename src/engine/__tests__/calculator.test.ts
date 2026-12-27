@@ -226,4 +226,74 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
     const remainingNycRec = calc.quarterlyPlan.reduce((s, q) => s + q.nycRecommended, 0);
     expect(Math.abs(remainingNysRec + remainingNycRec - calc.nyCombinedRemainingToPay)).toBeLessThanOrEqual(2);
   });
+
+  it('applies Federal SGO (§25F) and other Federal credits dollar-for-dollar without altering AGI or NY tax', () => {
+    const basePlan = createBlankPlan(2027);
+    basePlan.bucket1.investmentAccounts[0].plannedAnnual = 250000;
+    const base = calculateTaxPlan(basePlan);
+
+    const creditPlan = createBlankPlan(2027);
+    creditPlan.bucket1.investmentAccounts[0].plannedAnnual = 250000;
+    creditPlan.deductions.fedSgoCredit = 3400;
+    creditPlan.deductions.fedOtherCredits = 250;
+    const withCredits = calculateTaxPlan(creditPlan);
+
+    expect(withCredits.fedTaxBeforeCredits).toBe(base.fedTaxBeforeCredits);
+    expect(withCredits.fedSgoCreditApplied).toBe(3400);
+    expect(withCredits.fedOtherCreditsApplied).toBe(250);
+    expect(withCredits.fedTotalCreditsApplied).toBe(3650);
+    expect(withCredits.fedTotalTax).toBeCloseTo(base.fedTotalTax - 3650, 2);
+    expect(withCredits.federalAgi).toBe(base.federalAgi);
+    expect(withCredits.nyTotalTax).toBe(base.nyTotalTax);
+
+    // Quarterly IRS recommendations drop by $3,650 / 4 = $912.50 (so $3,400 SGO alone = $850/qtr)
+    const sgoOnlyPlan = createBlankPlan(2027);
+    sgoOnlyPlan.bucket1.investmentAccounts[0].plannedAnnual = 250000;
+    sgoOnlyPlan.deductions.fedSgoCredit = 3400;
+    const sgoOnly = calculateTaxPlan(sgoOnlyPlan);
+    for (let i = 0; i < 4; i++) {
+      expect(base.quarterlyPlan[i].fedRecommended - sgoOnly.quarterlyPlan[i].fedRecommended).toBeCloseTo(850, 2);
+    }
+  });
+
+  it('caps Federal SGO (§25F) credit at the MFJ statutory limit ($3,400)', () => {
+    const plan = createBlankPlan(2027);
+    plan.bucket1.investmentAccounts[0].plannedAnnual = 250000;
+    plan.deductions.fedSgoCredit = 5000;
+    const calc = calculateTaxPlan(plan);
+
+    expect(calc.fedSgoCreditApplied).toBe(3400);
+    expect(calc.fedTotalCreditsApplied).toBe(3400);
+    expect(calc.fedTotalTax).toBeCloseTo(calc.fedTaxBeforeCredits - 3400, 2);
+  });
+
+  it('floors nonrefundable Federal credits at $0 and prevents SGO (§25F) from offsetting NIIT', () => {
+    const lowIncomePlan = createBlankPlan(2027);
+    lowIncomePlan.bucket1.investmentAccounts[0].plannedAnnual = 50000;
+    lowIncomePlan.deductions.fedSgoCredit = 3400;
+    lowIncomePlan.deductions.fedOtherCredits = 500;
+    const lowCalc = calculateTaxPlan(lowIncomePlan);
+
+    // Taxable = $50,000 - $33,200 = $16,800 -> $1,680 regular Federal tax
+    expect(lowCalc.fedOrdinaryTax).toBe(1680);
+    expect(lowCalc.fedSgoCreditApplied).toBe(1680);
+    expect(lowCalc.fedOtherCreditsApplied).toBe(0);
+    expect(lowCalc.fedTotalTax).toBe(0);
+
+    // High MAGI with large fixed deduction so regular tax < $3,400 while NIIT > $0
+    const niitPlan = createBlankPlan(2027);
+    niitPlan.options.advancedInvestmentMode = true;
+    niitPlan.options.enableNiit = true;
+    niitPlan.options.federalDeductionMode = 'fixed';
+    niitPlan.options.federalDeductionOverride = 260000;
+    niitPlan.bucket1.investmentAccounts[0].plannedAnnual = 280000;
+    niitPlan.deductions.fedSgoCredit = 3400;
+    const niitCalc = calculateTaxPlan(niitPlan);
+
+    expect(niitCalc.fedOrdinaryTax).toBe(2000);
+    expect(niitCalc.niitTax).toBeCloseTo(30000 * 0.038, 2);
+    expect(niitCalc.fedSgoCreditApplied).toBe(2000);
+    expect(niitCalc.fedTotalTax).toBeCloseTo(1140, 2);
+  });
 });
+

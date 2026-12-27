@@ -186,6 +186,14 @@ export function FamilyGuideView({
                 insurance gains, or stock sales/losses are entered in Bucket 1C as actuals so year-end matches the
                 real tax return closely.
               </li>
+              <li>
+                <strong>2027 Federal Scholarship Tax Credit (SGO, § 25F):</strong> Dollar-for-dollar Federal credit
+                up to <strong>$1,700 per spouse</strong> ({formatCurrency(plan.rules.fedSgoCreditCap)} joint) for cash
+                gifts to an approved Scholarship Granting Organization (NY&apos;s approved list is scheduled for
+                publication on or before Feb 15, 2027). Make <strong>two separate designated gifts (one per
+                spouse)</strong>, save each SGO&apos;s unique donor number for <strong>Form 8525</strong>, and do{' '}
+                <strong>not</strong> also count that gift under Charitable Donations.
+              </li>
             </ul>
           </div>
         </section>
@@ -307,11 +315,23 @@ export function FamilyGuideView({
                     <td className="num">{formatCurrency(calc.fedTaxableIncome)}</td>
                   </tr>
                   <tr>
-                    <td>Total Federal Tax</td>
+                    <td>Federal Tax Before Credits</td>
                     <td className="field-hint">
                       Ord {formatCurrency(calc.fedOrdinaryTax)} + Pref {formatCurrency(calc.fedPreferentialTax)} + NIIT{' '}
                       {formatCurrency(calc.niitTax)}
                     </td>
+                    <td className="num">{formatCurrency(calc.fedTaxBeforeCredits)}</td>
+                  </tr>
+                  <tr>
+                    <td>− Federal Tax Credits (SGO §25F + Other)</td>
+                    <td className="field-hint">
+                      SGO {formatCurrency(calc.fedSgoCreditApplied)} · Other {formatCurrency(calc.fedOtherCreditsApplied)}
+                    </td>
+                    <td className="num">−{formatCurrency(calc.fedTotalCreditsApplied)}</td>
+                  </tr>
+                  <tr style={{ fontWeight: 700 }}>
+                    <td>= Total Federal Tax</td>
+                    <td className="field-hint">Net Federal liability after nonrefundable credits</td>
                     <td className="num">{formatCurrency(calc.fedTotalTax)}</td>
                   </tr>
                 </tbody>

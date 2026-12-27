@@ -37,6 +37,7 @@ All numbers are editable directly inside **Setup & Tax Rules** (no code or JSON 
   - 2027 Standard Deduction: `$33,200` (`+$1,700` per spouse age 65+; plus optional OBBBA `$6,000`/spouse senior bonus phasing out above `$150,000` MAGI).
   - 2027 Ordinary Brackets (10%–37%) and LTCG/Qualified Dividend Brackets (0%/15%/20%).
   - 2027 OBBBA SALT Cap: `$40,804`, phasing down by `30%` of MAGI over `$510,050` to a `$10,000` floor.
+  - 2027 Federal Scholarship Tax Credit (SGO, § 25F): nonrefundable credit up to `$1,700`/spouse (`$3,400` MFJ via 2 separate gifts), plus catch-all Other Federal Tax Credits (e.g., Foreign Tax Credit).
   - Optional toggles for Advanced Investment Mode (qualified dividends, US Treasury, muni bonds), 3.8% NIIT, 0.5% charitable AGI floor, and a fixed Federal deduction override to match an existing spreadsheet.
 - **New York State (NY Tax Law § 601(a) 2027 cuts):**
   - 2027 rates from `3.8%` to `10.9%`, Standard Deduction `$16,050`, `$20,000` per-spouse pension/annuity/IRA exclusion (automatically rolls unused room to that spouse's IRA withdrawals!), 100% Social Security exemption, and optional NY Tax Benefit Recapture (Form IT-201).

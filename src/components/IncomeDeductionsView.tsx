@@ -879,6 +879,34 @@ export function IncomeDeductionsView({
               }
             />
             <CurrencyInput
+              id="ded-fed-sgo"
+              label="Federal Scholarship Credit (SGO, §25F)"
+              hint={
+                plan.deductions.fedSgoCredit > plan.rules.fedSgoCreditCap
+                  ? `Capped at ${formatCurrency(plan.rules.fedSgoCreditCap)}. Do not also enter in Charitable Donations.`
+                  : `Up to $1,700 per spouse (${formatCurrency(plan.rules.fedSgoCreditCap)} joint via 2 separate gifts). Do not also enter in Charitable Donations.`
+              }
+              value={plan.deductions.fedSgoCredit}
+              onChange={(v) =>
+                onChangePlan((prev) => ({
+                  ...prev,
+                  deductions: { ...prev.deductions, fedSgoCredit: v },
+                }))
+              }
+            />
+            <CurrencyInput
+              id="ded-fed-other-credits"
+              label="Other Federal Tax Credits (if any)"
+              hint="e.g., Foreign Tax Credit from brokerage 1099-DIV."
+              value={plan.deductions.fedOtherCredits}
+              onChange={(v) =>
+                onChangePlan((prev) => ({
+                  ...prev,
+                  deductions: { ...prev.deductions, fedOtherCredits: v },
+                }))
+              }
+            />
+            <CurrencyInput
               id="ded-ny-credits"
               label="NY Tax Credits (if any)"
               hint="Applied directly against NYS tax."

@@ -466,6 +466,12 @@ export function SetupRulesView({
             value={plan.rules.nyPensionExclusionPerSpouse}
             onChange={(v) => updateRule('nyPensionExclusionPerSpouse', v)}
           />
+          <CurrencyInput
+            id="rule-sgo-cap"
+            label="Federal SGO Credit Cap (MFJ)"
+            value={plan.rules.fedSgoCreditCap}
+            onChange={(v) => updateRule('fedSgoCreditCap', v)}
+          />
         </div>
 
         <div className="split-2">

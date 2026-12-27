@@ -346,6 +346,10 @@ interface CoreTaxRun {
   fedPreferentialTax: number;
   niitBase: number;
   niitTax: number;
+  fedTaxBeforeCredits: number;
+  fedSgoCreditApplied: number;
+  fedOtherCreditsApplied: number;
+  fedTotalCreditsApplied: number;
   fedTotalTax: number;
   fedMarginalRate: number;
   fedEffectiveRate: number;
@@ -610,7 +614,21 @@ function runCoreTax(plan: TaxYearPlan, includeBucket2: boolean): CoreTaxRun {
     niitTax = round2(niitBase * rules.niitRate);
   }
 
-  const fedTotalTax = round2(fedOrdinaryTax + fedPreferentialTax + niitTax);
+  const fedTaxBeforeCredits = round2(fedOrdinaryTax + fedPreferentialTax + niitTax);
+  const sgoEligible = Math.min(
+    Math.max(0, rules.fedSgoCreditCap),
+    Math.max(0, deductions.fedSgoCredit || 0)
+  );
+  // §25F is nonrefundable against regular Federal income tax (does not offset NIIT)
+  const fedSgoCreditApplied = round2(Math.min(fedOrdinaryTax + fedPreferentialTax, sgoEligible));
+  const fedOtherCreditsApplied = round2(
+    Math.min(
+      Math.max(0, fedTaxBeforeCredits - fedSgoCreditApplied),
+      Math.max(0, deductions.fedOtherCredits || 0)
+    )
+  );
+  const fedTotalCreditsApplied = round2(fedSgoCreditApplied + fedOtherCreditsApplied);
+  const fedTotalTax = round2(Math.max(0, fedTaxBeforeCredits - fedTotalCreditsApplied));
   const totalTaxAllJurisdictions = round2(fedTotalTax + nyTotalTax);
 
   const fedEffectiveRate = federalAgi > 0 ? fedTotalTax / federalAgi : 0;
@@ -692,6 +710,10 @@ function runCoreTax(plan: TaxYearPlan, includeBucket2: boolean): CoreTaxRun {
     fedPreferentialTax,
     niitBase,
     niitTax,
+    fedTaxBeforeCredits,
+    fedSgoCreditApplied,
+    fedOtherCreditsApplied,
+    fedTotalCreditsApplied,
     fedTotalTax,
     fedMarginalRate: fedOrd.marginalRate,
     fedEffectiveRate,

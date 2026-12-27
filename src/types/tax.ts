@@ -30,6 +30,7 @@ export interface TaxYearRules {
   saltFloor: number;
   charityAgiFloorRate: number;
   capitalLossAnnualLimit: number;
+  fedSgoCreditCap: number;
   fedSafeHarborPriorLowPct: number;
   fedSafeHarborPriorHighPct: number;
   fedSafeHarborHighAgiThreshold: number;
@@ -133,6 +134,8 @@ export interface DeductionsData {
   propertyTaxes: number;
   mortgageInterest: number;
   otherItemized: number;
+  fedSgoCredit: number;
+  fedOtherCredits: number;
   nyCredits: number;
 }
 
@@ -305,6 +308,10 @@ export interface TaxCalculationResult {
   fedPreferentialTax: number;
   niitBase: number;
   niitTax: number;
+  fedTaxBeforeCredits: number;
+  fedSgoCreditApplied: number;
+  fedOtherCreditsApplied: number;
+  fedTotalCreditsApplied: number;
   fedTotalTax: number;
   fedMarginalRate: number;
   fedEffectiveRate: number;
