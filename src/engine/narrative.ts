@@ -10,6 +10,8 @@ function escapeCsvCell(value: string | number | boolean): string {
 }
 
 export function exportTaxPlanToCsv(plan: TaxYearPlan, calc: TaxCalculationResult): string {
+  const s1 = plan.profile.spouse1Name.trim() || 'Spouse 1';
+  const s2 = plan.profile.spouse2Name.trim() || 'Spouse 2';
   const rows: Array<Array<string | number>> = [
     ['Family Tax Planner Summary', `${plan.year}`],
     ['Generated (Local Offline)', new Date().toISOString().slice(0, 10)],
@@ -30,8 +32,8 @@ export function exportTaxPlanToCsv(plan: TaxYearPlan, calc: TaxCalculationResult
     ['Federal Adjusted Gross Income (AGI)', calc.federalAgi],
     [],
     ['NEW YORK STATE & CITY SUMMARY', 'Amount'],
-    [`${plan.profile.spouse1Name} NY Pension Exclusion`, calc.nySpouse1PensionExcluded],
-    [`${plan.profile.spouse2Name} NY Pension Exclusion`, calc.nySpouse2PensionExcluded],
+    [`${s1} NY Pension Exclusion`, calc.nySpouse1PensionExcluded],
+    [`${s2} NY Pension Exclusion`, calc.nySpouse2PensionExcluded],
     ['NY Government Exempt Pension Subtraction', calc.nyGovExemptPension],
     ['NY Social Security Exclusion', calc.nySocialSecurityExcluded],
     ['New York Adjusted Gross Income (NYAGI)', calc.nyAgi],
@@ -94,7 +96,7 @@ export function exportTaxPlanToCsv(plan: TaxYearPlan, calc: TaxCalculationResult
       w.id,
       w.date,
       `Q${w.quarter}`,
-      w.owner === 'spouse1' ? plan.profile.spouse1Name : plan.profile.spouse2Name,
+      w.owner === 'spouse1' ? s1 : s2,
       w.accountLabel,
       w.grossAmount,
       w.fedWithholding,

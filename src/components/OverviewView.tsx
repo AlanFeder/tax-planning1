@@ -20,6 +20,7 @@ interface OverviewViewProps {
   onUpdateQuarter: (quarter: 1 | 2 | 3 | 4, patch: Partial<QuarterlyPaymentRecord>) => void;
   onNavigate: (view: 'income' | 'ira' | 'guide' | 'setup') => void;
   onDismissSampleBanner: () => void;
+  onResetBlank: () => void;
 }
 
 const BRACKET_COLORS = [
@@ -38,6 +39,7 @@ export function OverviewView({
   onUpdateQuarter,
   onNavigate,
   onDismissSampleBanner,
+  onResetBlank,
 }: OverviewViewProps) {
   const maxMeter = Math.max(
     650000,
@@ -118,14 +120,18 @@ export function OverviewView({
           <div className="banner-content">
             <Info size={18} aria-hidden="true" />
             <div>
-              <strong>Sample 2027 Numbers Loaded:</strong> We pre-filled illustrative numbers
-              ($50k sample pensions, example brokerage &amp; bank accounts, $15k charity). Replace them with your real
-              figures on <strong>Income &amp; Deductions</strong>, or start blank in <strong>Setup &amp; Tax Rules</strong>.
+              <strong>Sample 2027 Numbers Loaded:</strong> We pre-filled illustrative numbers. Replace them with your
+              real figures on <strong>Income &amp; Deductions</strong>, or clear everything to start clean at $0.
             </div>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onDismissSampleBanner}>
-            Dismiss note
-          </button>
+          <div className="flex-row" style={{ flexWrap: 'nowrap' }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onResetBlank}>
+              Clear Sample Data (Start at $0)
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onDismissSampleBanner}>
+              Dismiss note
+            </button>
+          </div>
         </div>
       )}
 

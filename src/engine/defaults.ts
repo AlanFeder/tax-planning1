@@ -322,60 +322,6 @@ export function createQuarterlySchedule(year: number): QuarterlyPaymentRecord[] 
 export function createDefaultAccountDirectory(): AccountDirectoryEntry[] {
   return [
     {
-      id: 'dir-pension-1',
-      institution: 'Pension Administrator 1',
-      accountName: 'Monthly Pension (Spouse 1)',
-      owner: 'Spouse 1',
-      bucket: 'Bucket 1',
-      frequency: 'Monthly',
-      notes: 'Fixed federal withholding; no NY state withholding option. First $20,000 excluded from NY tax.',
-    },
-    {
-      id: 'dir-pension-2',
-      institution: 'Pension Administrator 2',
-      accountName: 'Monthly Pension (Spouse 2)',
-      owner: 'Spouse 2',
-      bucket: 'Bucket 1',
-      frequency: 'Monthly',
-      notes: 'First $20,000 excluded from NY tax.',
-    },
-    {
-      id: 'dir-brok',
-      institution: 'Primary Brokerage',
-      accountName: 'Taxable Brokerage & CDs',
-      owner: 'Joint',
-      bucket: 'Bucket 1',
-      frequency: 'Monthly / Quarterly',
-      notes: 'Dividends and CD interest earned even when principal stays invested. Small muni holdings treated as ordinary in simple mode.',
-    },
-    {
-      id: 'dir-bank-a',
-      institution: 'Bank A',
-      accountName: 'Checking & Savings',
-      owner: 'Joint',
-      bucket: 'Bucket 1',
-      frequency: 'Monthly',
-      notes: 'General bank interest and primary account for paying IRS & NY quarterly taxes.',
-    },
-    {
-      id: 'dir-bank-b',
-      institution: 'Bank B',
-      accountName: 'Bank Account & CD',
-      owner: 'Joint',
-      bucket: 'Bucket 1',
-      frequency: 'At maturity / Monthly',
-      notes: 'Interest from CD and bank account.',
-    },
-    {
-      id: 'dir-ira',
-      institution: 'Primary Brokerage',
-      accountName: 'Traditional IRA(s)',
-      owner: 'Spouse 1 / Spouse 2',
-      bucket: 'Bucket 2',
-      frequency: 'As needed',
-      notes: 'Elective withdrawals to cover expenses. Taxes on each withdrawal are withheld directly on the brokerage withdrawal screen.',
-    },
-    {
       id: 'dir-irs',
       institution: 'IRS Direct Pay (irs.gov)',
       accountName: 'Form 1040-ES Estimated Tax',
@@ -538,8 +484,8 @@ export function createBlankPlan(year: number): TaxYearPlan {
     rulesTemplateYear: official.templateYear,
     rulesCustomized: false,
     profile: {
-      spouse1Name: 'Spouse 1',
-      spouse2Name: 'Spouse 2',
+      spouse1Name: '',
+      spouse2Name: '',
       spouse1Age65Plus: false,
       spouse2Age65Plus: false,
       nycResident: true,
@@ -565,7 +511,7 @@ export function createBlankPlan(year: number): TaxYearPlan {
         {
           id: 'pen-1',
           owner: 'spouse1',
-          label: 'Pension 1',
+          label: '',
           annualGross: 0,
           nyTreatment: 'private_20k',
           fedWithholding: 0,
@@ -574,7 +520,7 @@ export function createBlankPlan(year: number): TaxYearPlan {
         {
           id: 'pen-2',
           owner: 'spouse2',
-          label: 'Pension 2',
+          label: '',
           annualGross: 0,
           nyTreatment: 'private_20k',
           fedWithholding: 0,
@@ -586,8 +532,8 @@ export function createBlankPlan(year: number): TaxYearPlan {
       investmentAccounts: [
         {
           id: 'inv-brok',
-          institution: 'Primary Brokerage',
-          label: 'Brokerage Dividends & CDs',
+          institution: '',
+          label: '',
           category: 'brokerage',
           plannedAnnual: 0,
           actualOverride: null,
@@ -597,8 +543,8 @@ export function createBlankPlan(year: number): TaxYearPlan {
         },
         {
           id: 'inv-bank-a',
-          institution: 'Bank A',
-          label: 'Bank Account Interest',
+          institution: '',
+          label: '',
           category: 'bank',
           plannedAnnual: 0,
           actualOverride: null,
@@ -608,8 +554,8 @@ export function createBlankPlan(year: number): TaxYearPlan {
         },
         {
           id: 'inv-bank-b',
-          institution: 'Bank B',
-          label: 'CD & Bank Interest',
+          institution: '',
+          label: '',
           category: 'cd',
           plannedAnnual: 0,
           actualOverride: null,
@@ -680,13 +626,33 @@ export function rolloverToNextYear(
   };
 }
 
+const LEGACY_SAMPLE_DIRECTORY_INSTITUTIONS: Record<string, string> = {
+  'dir-pension-1': 'Pension Administrator 1',
+  'dir-pension-2': 'Pension Administrator 2',
+  'dir-brok': 'Primary Brokerage',
+  'dir-bank-a': 'Bank A',
+  'dir-bank-b': 'Bank B',
+  'dir-ira': 'Primary Brokerage',
+};
+
+/**
+ * Removes untouched v1.0.0 placeholder rows from the Account Directory while preserving
+ * universal tax portals (dir-irs, dir-ny-tax), custom user rows, and any row whose
+ * institution the user already edited.
+ */
+export function stripUneditedLegacySampleDirectoryRows(
+  rows: AccountDirectoryEntry[]
+): AccountDirectoryEntry[] {
+  return rows.filter((entry) => LEGACY_SAMPLE_DIRECTORY_INSTITUTIONS[entry.id] !== entry.institution);
+}
+
 export function createInitialAppData(): AppData {
   return {
     version: APP_DATA_VERSION,
     activeYear: 2027,
     textScale: 'standard',
     years: {
-      2027: createSample2027Plan(),
+      2027: createBlankPlan(2027),
     },
     accountDirectory: createDefaultAccountDirectory(),
   };

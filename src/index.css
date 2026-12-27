@@ -374,7 +374,7 @@ p {
   margin-top: 0.15rem;
 }
 
-.banner > .btn {
+.banner .btn {
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -672,6 +672,18 @@ p {
 .input.numeric {
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.input:focus::placeholder,
+.textarea:focus::placeholder {
+  color: transparent;
 }
 
 .textarea {

@@ -192,11 +192,12 @@ export function SetupRulesView({
               id="sp1-name"
               type="text"
               className="input"
+              placeholder="Sample: Spouse 1"
               value={plan.profile.spouse1Name}
               onChange={(e) =>
                 onChangePlan((prev) => ({
                   ...prev,
-                  profile: { ...prev.profile, spouse1Name: e.target.value || 'Spouse 1' },
+                  profile: { ...prev.profile, spouse1Name: e.target.value },
                 }))
               }
             />
@@ -207,11 +208,12 @@ export function SetupRulesView({
               id="sp2-name"
               type="text"
               className="input"
+              placeholder="Sample: Spouse 2"
               value={plan.profile.spouse2Name}
               onChange={(e) =>
                 onChangePlan((prev) => ({
                   ...prev,
-                  profile: { ...prev.profile, spouse2Name: e.target.value || 'Spouse 2' },
+                  profile: { ...prev.profile, spouse2Name: e.target.value },
                 }))
               }
             />
@@ -230,7 +232,7 @@ export function SetupRulesView({
                 }))
               }
             />
-            <span>{plan.profile.spouse1Name} is 65 or older in {plan.year}</span>
+            <span>{plan.profile.spouse1Name.trim() || 'Spouse 1'} is 65 or older in {plan.year}</span>
           </label>
           <label className="checkbox-row">
             <input
@@ -243,7 +245,7 @@ export function SetupRulesView({
                 }))
               }
             />
-            <span>{plan.profile.spouse2Name} is 65 or older in {plan.year}</span>
+            <span>{plan.profile.spouse2Name.trim() || 'Spouse 2'} is 65 or older in {plan.year}</span>
           </label>
           <label className="checkbox-row">
             <input

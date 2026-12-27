@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { migrateAppData } from '../migrate';
-import { APP_DATA_VERSION } from '../../engine/defaults';
+import {
+  APP_DATA_VERSION,
+  createInitialAppData,
+  stripUneditedLegacySampleDirectoryRows,
+} from '../../engine/defaults';
 
 describe('Schema Migration (migrateAppData)', () => {
   it('merges partial legacy save data onto current defaults without losing user entries', () => {
@@ -75,7 +79,7 @@ describe('Schema Migration (migrateAppData)', () => {
     expect(plan.quarterlyPayments[0].fedConfirmation).toBe('IRS-123');
 
     // Missing fields filled cleanly from current defaults
-    expect(plan.profile.spouse2Name).toBe('Spouse 2');
+    expect(plan.profile.spouse2Name).toBe('');
     expect(plan.options.enableSaltPhaseout).toBe(true);
     expect(plan.options.saltInputMode).toBe('auto_from_ny');
     expect(plan.rules.saltCap).toBe(40804);
@@ -170,5 +174,88 @@ describe('Schema Migration (migrateAppData)', () => {
     expect(plan.rules.fedStandardDeduction).toBe(35000);
     expect(plan.bucket1.otherItems[0].category).toBe('life_insurance_gain');
     expect(plan.bucket1.otherItems[0].isEstimate).toBe(true);
+  });
+
+  it('starts fresh installs clean at $0 with empty text labels and only IRS/NY directory entries', () => {
+    const initial = createInitialAppData();
+    const plan = initial.years[2027];
+    expect(initial.activeYear).toBe(2027);
+    expect(plan.isSampleData).toBe(false);
+    expect(plan.profile.spouse1Name).toBe('');
+    expect(plan.profile.spouse2Name).toBe('');
+    expect(plan.profile.priorYearFedTax).toBe(0);
+    expect(plan.profile.priorYearNyTotalTax).toBe(0);
+
+    for (const p of plan.bucket1.pensions) {
+      expect(p.label).toBe('');
+      expect(p.annualGross).toBe(0);
+      expect(p.fedWithholding).toBe(0);
+      expect(p.nyWithholding).toBe(0);
+    }
+    for (const inv of plan.bucket1.investmentAccounts) {
+      expect(inv.institution).toBe('');
+      expect(inv.label).toBe('');
+      expect(inv.plannedAnnual).toBe(0);
+      expect(inv.actualOverride).toBeNull();
+    }
+    expect(plan.bucket1.otherItems).toHaveLength(0);
+    expect(plan.bucket2Withdrawals).toHaveLength(0);
+    expect(plan.deductions.charitableCash).toBe(0);
+    expect(plan.deductions.fedSgoCredit).toBe(0);
+
+    expect(initial.accountDirectory).toHaveLength(2);
+    expect(initial.accountDirectory.map((r) => r.id)).toEqual(['dir-irs', 'dir-ny-tax']);
+  });
+
+  it('strips untouched legacy sample directory rows while preserving portals, custom rows, and edited rows', () => {
+    const cleaned = stripUneditedLegacySampleDirectoryRows([
+      {
+        id: 'dir-pension-1',
+        institution: 'Pension Administrator 1',
+        accountName: 'Monthly Pension (Spouse 1)',
+        owner: 'Spouse 1',
+        bucket: 'Bucket 1',
+        frequency: 'Monthly',
+        notes: '',
+      },
+      {
+        id: 'dir-bank-a',
+        institution: 'Local Credit Union',
+        accountName: 'Checking & Savings',
+        owner: 'Joint',
+        bucket: 'Bucket 1',
+        frequency: 'Monthly',
+        notes: 'Edited by user',
+      },
+      {
+        id: 'dir-custom-1',
+        institution: 'My Custom Institution',
+        accountName: 'Savings',
+        owner: 'Joint',
+        bucket: 'Bucket 1',
+        frequency: 'Monthly',
+        notes: '',
+      },
+      {
+        id: 'dir-irs',
+        institution: 'IRS Direct Pay (irs.gov)',
+        accountName: 'Form 1040-ES Estimated Tax',
+        owner: 'Joint (Primary SSN)',
+        bucket: 'Tax Payments',
+        frequency: 'Quarterly',
+        notes: '',
+      },
+      {
+        id: 'dir-ny-tax',
+        institution: 'NY Online Services (tax.ny.gov)',
+        accountName: 'Form IT-2105 Estimated Tax',
+        owner: 'Joint',
+        bucket: 'Tax Payments',
+        frequency: 'Quarterly',
+        notes: '',
+      },
+    ]);
+
+    expect(cleaned.map((r) => r.id)).toEqual(['dir-bank-a', 'dir-custom-1', 'dir-irs', 'dir-ny-tax']);
   });
 });

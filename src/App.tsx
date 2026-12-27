@@ -23,6 +23,7 @@ import {
   createBlankPlan,
   createSample2027Plan,
   rolloverToNextYear,
+  stripUneditedLegacySampleDirectoryRows,
 } from './engine/defaults';
 import { exportTaxPlanToCsv } from './engine/narrative';
 import {
@@ -58,11 +59,11 @@ export default function App() {
     dataPath: 'Loading local storage...',
     backupCount: 0,
     offlineEnforced: true,
-    appVersion: '1.1.0',
+    appVersion: '1.2.0',
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
-    currentVersion: '1.1.0',
+    currentVersion: '1.2.0',
     canAutoUpdate: false,
     message: 'Ready to check for updates.',
   });
@@ -239,10 +240,24 @@ export default function App() {
 
   const handleResetBlank = useCallback(() => {
     if (!activePlan) return;
-    const blank = createBlankPlan(activePlan.year);
-    updateActivePlan(() => blank);
-    notify(`Cleared entries for ${activePlan.year}. Ready for your real numbers.`);
-  }, [activePlan, updateActivePlan, notify]);
+    const yearToReset = activePlan.year;
+    setData((prev) => {
+      if (!prev) return prev;
+      const blank: TaxYearPlan = {
+        ...createBlankPlan(prev.activeYear),
+        lastUpdated: todayIsoDate(),
+      };
+      return {
+        ...prev,
+        years: {
+          ...prev.years,
+          [prev.activeYear]: blank,
+        },
+        accountDirectory: stripUneditedLegacySampleDirectoryRows(prev.accountDirectory),
+      };
+    });
+    notify(`Cleared entries for ${yearToReset}. Ready for your real numbers.`);
+  }, [activePlan, notify]);
 
   const handleLoadSample = useCallback(() => {
     if (!activePlan) return;
@@ -497,6 +512,7 @@ export default function App() {
             onDismissSampleBanner={() =>
               updateActivePlan((prev) => ({ ...prev, isSampleData: false }))
             }
+            onResetBlank={handleResetBlank}
           />
         )}
 

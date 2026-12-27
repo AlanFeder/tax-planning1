@@ -29,6 +29,8 @@ export function FamilyGuideView({
 }: FamilyGuideViewProps) {
   const [activeTab, setActiveTab] = useState<GuideTab>('strategy');
   const summaryLines = buildStrategySummaryLines(plan, calc);
+  const s1 = plan.profile.spouse1Name.trim() || 'Spouse 1';
+  const s2 = plan.profile.spouse2Name.trim() || 'Spouse 2';
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -49,10 +51,10 @@ export function FamilyGuideView({
       {
         id: generateId('dir'),
         institution: '',
-        accountName: 'New Account',
-        owner: 'Joint',
+        accountName: '',
+        owner: '',
         bucket: 'Bucket 1',
-        frequency: 'Annual',
+        frequency: '',
         notes: '',
       },
     ]);
@@ -271,8 +273,8 @@ export function FamilyGuideView({
                   <tr>
                     <td>− NY Subtractions (Pension Excl., SS, Treasury)</td>
                     <td className="field-hint">
-                      {plan.profile.spouse1Name}: {formatCurrency(calc.nySpouse1PensionExcluded)} ·{' '}
-                      {plan.profile.spouse2Name}: {formatCurrency(calc.nySpouse2PensionExcluded)}
+                      {s1}: {formatCurrency(calc.nySpouse1PensionExcluded)} ·{' '}
+                      {s2}: {formatCurrency(calc.nySpouse2PensionExcluded)}
                     </td>
                     <td className="num">−{formatCurrency(calc.nyTotalSubtractions)}</td>
                   </tr>
@@ -526,6 +528,7 @@ export function FamilyGuideView({
                         id={`dir-inst-${row.id}`}
                         type="text"
                         className="input"
+                        placeholder="Sample: Bank or Brokerage Name"
                         value={row.institution}
                         onChange={(e) => updateRow(row.id, { institution: e.target.value })}
                       />
@@ -536,6 +539,7 @@ export function FamilyGuideView({
                         id={`dir-acct-${row.id}`}
                         type="text"
                         className="input"
+                        placeholder="Sample: Checking & Savings or IRA"
                         value={row.accountName}
                         onChange={(e) => updateRow(row.id, { accountName: e.target.value })}
                       />
@@ -546,6 +550,7 @@ export function FamilyGuideView({
                         id={`dir-owner-${row.id}`}
                         type="text"
                         className="input"
+                        placeholder="Sample: Joint"
                         value={row.owner}
                         onChange={(e) => updateRow(row.id, { owner: e.target.value })}
                       />
@@ -573,6 +578,7 @@ export function FamilyGuideView({
                         id={`dir-freq-${row.id}`}
                         type="text"
                         className="input"
+                        placeholder="Sample: Monthly / Quarterly"
                         value={row.frequency}
                         onChange={(e) => updateRow(row.id, { frequency: e.target.value })}
                       />
@@ -581,7 +587,7 @@ export function FamilyGuideView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm no-print"
-                    aria-label={`Remove ${row.accountName}`}
+                    aria-label={`Remove ${row.accountName || 'directory row'}`}
                     onClick={() => removeRow(row.id)}
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -594,6 +600,7 @@ export function FamilyGuideView({
                     id={`dir-notes-${row.id}`}
                     type="text"
                     className="input"
+                    placeholder="Sample: High-level note (no passwords or account numbers)"
                     value={row.notes}
                     onChange={(e) => updateRow(row.id, { notes: e.target.value })}
                   />

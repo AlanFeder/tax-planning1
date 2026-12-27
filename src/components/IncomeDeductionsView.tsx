@@ -30,8 +30,8 @@ export function IncomeDeductionsView({
   onChangePlan,
   onNavigate,
 }: IncomeDeductionsViewProps) {
-  const s1 = plan.profile.spouse1Name;
-  const s2 = plan.profile.spouse2Name;
+  const s1 = plan.profile.spouse1Name.trim() || 'Spouse 1';
+  const s2 = plan.profile.spouse2Name.trim() || 'Spouse 2';
   const advanced = plan.options.advancedInvestmentMode;
 
   const updatePension = (id: string, patch: Partial<PensionEntry>) => {
@@ -54,7 +54,7 @@ export function IncomeDeductionsView({
           {
             id: generateId('pen'),
             owner: 'spouse1',
-            label: 'New Pension',
+            label: '',
             annualGross: 0,
             nyTreatment: 'private_20k',
             fedWithholding: 0,
@@ -97,7 +97,7 @@ export function IncomeDeductionsView({
           {
             id: generateId('ss'),
             owner: 'spouse1',
-            label: 'Social Security',
+            label: '',
             annualGross: 0,
             fedWithholding: 0,
           },
@@ -136,7 +136,7 @@ export function IncomeDeductionsView({
           {
             id: generateId('rmd'),
             owner: 'spouse1',
-            label: 'Required Minimum Distribution',
+            label: '',
             annualGross: 0,
             fedWithholding: 0,
             nyWithholding: 0,
@@ -178,7 +178,7 @@ export function IncomeDeductionsView({
           {
             id: generateId('inv'),
             institution: '',
-            label: 'New Account',
+            label: '',
             category: 'bank',
             plannedAnnual: 0,
             actualOverride: null,
@@ -220,7 +220,7 @@ export function IncomeDeductionsView({
           ...prev.bucket1.otherItems,
           {
             id: generateId('oth'),
-            label: category === 'capital_gain_loss' ? 'Realized Gain / Loss' : 'Additional Item',
+            label: '',
             category,
             isEstimate: false,
             amount: 0,
@@ -255,7 +255,7 @@ export function IncomeDeductionsView({
           date: todayIsoDate(),
           quarter: 1,
           owner: 'spouse1',
-          accountLabel: 'Traditional IRA',
+          accountLabel: '',
           grossAmount: 0,
           fedWithholding: 0,
           nyWithholding: 0,
@@ -332,6 +332,9 @@ export function IncomeDeductionsView({
                       id={`pen-lbl-${p.id}`}
                       type="text"
                       className="input"
+                      placeholder={
+                        p.owner === 'spouse1' ? 'Sample: Spouse 1 Pension' : 'Sample: Spouse 2 Pension'
+                      }
                       value={p.label}
                       onChange={(e) => updatePension(p.id, { label: e.target.value })}
                     />
@@ -369,7 +372,7 @@ export function IncomeDeductionsView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    aria-label={`Remove ${p.label}`}
+                    aria-label={`Remove ${p.label || 'pension'}`}
                     onClick={() => removePension(p.id)}
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -452,6 +455,7 @@ export function IncomeDeductionsView({
                       id={`ss-label-${ss.id}`}
                       type="text"
                       className="input"
+                      placeholder="Sample: Social Security"
                       value={ss.label}
                       onChange={(e) => updateSs(ss.id, { label: e.target.value })}
                     />
@@ -485,6 +489,7 @@ export function IncomeDeductionsView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    aria-label={`Remove ${ss.label || 'Social Security entry'}`}
                     onClick={() => removeSs(ss.id)}
                   >
                     <Trash2 size={14} aria-hidden="true" />
@@ -517,6 +522,7 @@ export function IncomeDeductionsView({
                       id={`rmd-label-${rmd.id}`}
                       type="text"
                       className="input"
+                      placeholder="Sample: Traditional IRA RMD"
                       value={rmd.label}
                       onChange={(e) => updateRmd(rmd.id, { label: e.target.value })}
                     />
@@ -556,6 +562,7 @@ export function IncomeDeductionsView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    aria-label={`Remove ${rmd.label || 'RMD entry'}`}
                     onClick={() => removeRmd(rmd.id)}
                   >
                     <Trash2 size={14} aria-hidden="true" />
@@ -599,7 +606,7 @@ export function IncomeDeductionsView({
                       id={`inv-inst-${acc.id}`}
                       type="text"
                       className="input"
-                      placeholder="e.g. Primary Brokerage"
+                      placeholder="Sample: Brokerage or Bank Name"
                       value={acc.institution}
                       onChange={(e) => updateInv(acc.id, { institution: e.target.value })}
                     />
@@ -610,6 +617,13 @@ export function IncomeDeductionsView({
                       id={`inv-lbl-${acc.id}`}
                       type="text"
                       className="input"
+                      placeholder={
+                        acc.category === 'brokerage'
+                          ? 'Sample: Taxable Dividends & CDs'
+                          : acc.category === 'cd'
+                            ? 'Sample: Bank CD Interest'
+                            : 'Sample: Checking & Savings Interest'
+                      }
                       value={acc.label}
                       onChange={(e) => updateInv(acc.id, { label: e.target.value })}
                     />
@@ -639,7 +653,7 @@ export function IncomeDeductionsView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    aria-label={`Remove ${acc.label}`}
+                    aria-label={`Remove ${acc.label || 'account'}`}
                     onClick={() => removeInv(acc.id)}
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -786,6 +800,13 @@ export function IncomeDeductionsView({
                       id={`oth-lbl-${item.id}`}
                       type="text"
                       className="input"
+                      placeholder={
+                        item.category === 'capital_gain_loss'
+                          ? 'Sample: Stock Sale Gain or Loss'
+                          : item.category === 'life_insurance_gain'
+                            ? 'Sample: Life Insurance Taxable Gain'
+                            : 'Sample: Deferred Comp Payout'
+                      }
                       value={item.label}
                       onChange={(e) => updateOther(item.id, { label: e.target.value })}
                     />
@@ -842,7 +863,7 @@ export function IncomeDeductionsView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    aria-label={`Remove ${item.label}`}
+                    aria-label={`Remove ${item.label || 'item'}`}
                     onClick={() => removeOther(item.id)}
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -964,6 +985,7 @@ export function IncomeDeductionsView({
                         id={`ira-acct-${w.id}`}
                         type="text"
                         className="input"
+                        placeholder="Sample: Traditional IRA"
                         value={w.accountLabel}
                         onChange={(e) => updateIraWithdrawal(w.id, { accountLabel: e.target.value })}
                       />
@@ -974,7 +996,7 @@ export function IncomeDeductionsView({
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      aria-label={`Remove withdrawal from ${w.date || 'IRA'}`}
+                      aria-label={`Remove withdrawal ${w.accountLabel || w.date || 'IRA'}`}
                       onClick={() => removeIraWithdrawal(w.id)}
                     >
                       <Trash2 size={15} aria-hidden="true" />
@@ -1023,7 +1045,7 @@ export function IncomeDeductionsView({
                       id={`ira-notes-${w.id}`}
                       type="text"
                       className="input"
-                      placeholder="e.g., Paid lower W/H — cover rest from Dec dividends"
+                      placeholder="Sample: Optional note (e.g., cover balance in Q4)"
                       value={w.notes}
                       onChange={(e) => updateIraWithdrawal(w.id, { notes: e.target.value })}
                     />

@@ -1,7 +1,7 @@
 {
   "name": "family-tax-planner",
   "productName": "Family Tax Planner",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "author": "Alan Feder",
   "description": "100% offline Windows desktop app for quarterly Federal, NYS, and NYC estimated tax planning and IRA withdrawal withholding.",

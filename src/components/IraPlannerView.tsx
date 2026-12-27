@@ -30,7 +30,7 @@ export function IraPlannerView({
   onNotify,
 }: IraPlannerViewProps) {
   const [mode, setMode] = useState<'from_net' | 'from_gross'>('from_net');
-  const [targetAmount, setTargetAmount] = useState<number>(120000);
+  const [targetAmount, setTargetAmount] = useState<number>(0);
 
   // Optional convenience modal for copying a sized withdrawal into Income & Deductions
   const recordDialogRef = useRef<HTMLDialogElement>(null);
@@ -40,7 +40,7 @@ export function IraPlannerView({
   const [recDate, setRecDate] = useState(todayIsoDate());
   const [recQuarter, setRecQuarter] = useState<QuarterNumber>(1);
   const [recOwner, setRecOwner] = useState<SpouseKey>('spouse1');
-  const [recAccount, setRecAccount] = useState('Traditional IRA');
+  const [recAccount, setRecAccount] = useState('');
   const [recGrossAmount, setRecGrossAmount] = useState(0);
   const [recFedWithheld, setRecFedWithheld] = useState(0);
   const [recNyWithheld, setRecNyWithheld] = useState(0);
@@ -68,7 +68,7 @@ export function IraPlannerView({
     setRecDate(todayIsoDate());
     setRecQuarter(1);
     setRecOwner('spouse1');
-    setRecAccount('Traditional IRA');
+    setRecAccount('');
     setRecGrossAmount(Math.round(recommendation.grossWithdrawal));
     setRecFedWithheld(
       preferWhole
@@ -108,8 +108,8 @@ export function IraPlannerView({
     );
   };
 
-  const s1 = plan.profile.spouse1Name;
-  const s2 = plan.profile.spouse2Name;
+  const s1 = plan.profile.spouse1Name.trim() || 'Spouse 1';
+  const s2 = plan.profile.spouse2Name.trim() || 'Spouse 2';
   const nysRecaptureDelta = Math.max(
     0,
     recommendation.afterNysRecapture - recommendation.beforeNysRecapture
@@ -180,9 +180,10 @@ export function IraPlannerView({
                 }
                 hint={
                   mode === 'from_net'
-                    ? 'Example: Enter $120,000 to spend $120,000.'
-                    : 'Example: Enter $165,000 to see net cash.'
+                    ? 'Enter the dollar amount you want deposited in your bank.'
+                    : 'Enter the gross withdrawal amount to see estimated taxes and net cash.'
                 }
+                placeholder="Sample: $120,000"
                 value={targetAmount}
                 onChange={setTargetAmount}
               />
@@ -195,7 +196,16 @@ export function IraPlannerView({
           </section>
 
           {/* Plain-English Impact & Warnings */}
-          {recommendation.grossWithdrawal > 0 && (
+          {recommendation.grossWithdrawal <= 0 ? (
+            <section className="card" aria-labelledby="ira-impact-heading">
+              <h2 id="ira-impact-heading" className="card-title spacer-bottom">
+                2. Tax Impact Breakdown
+              </h2>
+              <p className="muted">
+                Enter a withdrawal amount above to see the bracket-by-bracket Federal &amp; NY tax impact.
+              </p>
+            </section>
+          ) : (
             <section className="card" aria-labelledby="ira-impact-heading">
               <h2 id="ira-impact-heading" className="card-title spacer-bottom">
                 2. Tax Impact Breakdown
@@ -505,6 +515,7 @@ export function IraPlannerView({
               id="rec-account"
               type="text"
               className="input"
+              placeholder="Sample: Traditional IRA"
               value={recAccount}
               onChange={(e) => setRecAccount(e.target.value)}
             />
@@ -535,7 +546,7 @@ export function IraPlannerView({
               id="rec-notes"
               type="text"
               className="input"
-              placeholder="e.g., Home repair funds"
+              placeholder="Sample: Home repair funds"
               value={recNotes}
               onChange={(e) => setRecNotes(e.target.value)}
             />
