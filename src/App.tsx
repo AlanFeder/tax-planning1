@@ -22,8 +22,10 @@ import type {
 import { calculateTaxPlan } from './engine/calculator';
 import {
   createBlankPlan,
+  createQuarterlySchedule,
   createSample2027Plan,
   createValidationYearCopy,
+  getOfficialRulesForYear,
   rolloverToNextYear,
   stripUneditedLegacySampleDirectoryRows,
 } from './engine/defaults';
@@ -62,11 +64,11 @@ export default function App() {
     dataPath: 'Loading local storage...',
     backupCount: 0,
     offlineEnforced: true,
-    appVersion: '1.3.0',
+    appVersion: '1.3.1',
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
-    currentVersion: '1.3.0',
+    currentVersion: '1.3.1',
     canAutoUpdate: false,
     message: 'Ready to check for updates.',
   });
@@ -316,7 +318,15 @@ export default function App() {
 
   const handleLoadSample = useCallback(() => {
     if (!activePlan) return;
-    const sample = { ...createSample2027Plan(), year: activePlan.year };
+    const official = getOfficialRulesForYear(activePlan.year);
+    const sample: TaxYearPlan = {
+      ...createSample2027Plan(),
+      year: activePlan.year,
+      rules: official.rules,
+      rulesTemplateYear: official.templateYear,
+      rulesCustomized: false,
+      quarterlyPayments: createQuarterlySchedule(activePlan.year),
+    };
     updateActivePlan(() => sample);
     notify(`Loaded illustrative sample numbers for ${activePlan.year}.`);
   }, [activePlan, updateActivePlan, notify]);

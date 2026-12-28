@@ -253,7 +253,7 @@ export function OverviewView({
           <div className="banner-content">
             <Info size={18} aria-hidden="true" />
             <div>
-              <strong>Sample 2027 Numbers Loaded:</strong> We pre-filled illustrative numbers.
+              <strong>Sample {plan.year} Numbers Loaded:</strong> We pre-filled illustrative numbers.
               Replace them with your real figures on <strong>Income &amp; Deductions</strong>, or
               clear everything to start clean at $0.
             </div>

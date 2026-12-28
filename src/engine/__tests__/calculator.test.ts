@@ -457,4 +457,43 @@ describe('2027 Tax Engine - Federal, NYS, and NYC', () => {
       6
     );
   });
+
+  it('applies exact 2026 vs 2027 OBBBA SALT caps, MAGI phaseouts, and $10,000 floor thresholds', () => {
+    // At MAGI $550,000 with state/property tax exceeding cap:
+    // 2026: 40,400 - 30% * (550,000 - 505,000) = 40,400 - 13,500 = 26,900
+    // 2027: 40,804 - 30% * (550,000 - 510,050) = 40,804 - 11,985 = 28,819
+    const p2026Mid = createBlankPlan(2026);
+    p2026Mid.bucket1.investmentAccounts[0].plannedAnnual = 550000;
+    p2026Mid.deductions.propertyTaxes = 15000;
+    const c2026Mid = calculateTaxPlan(p2026Mid);
+    expect(p2026Mid.rules.saltCap).toBe(40400);
+    expect(p2026Mid.rules.saltPhaseoutStart).toBe(505000);
+    expect(c2026Mid.saltPhaseoutReduction).toBe(13500);
+    expect(c2026Mid.effectiveSaltCap).toBe(26900);
+    expect(c2026Mid.saltDeductible).toBe(26900);
+
+    const p2027Mid = createBlankPlan(2027);
+    p2027Mid.bucket1.investmentAccounts[0].plannedAnnual = 550000;
+    p2027Mid.deductions.propertyTaxes = 15000;
+    const c2027Mid = calculateTaxPlan(p2027Mid);
+    expect(p2027Mid.rules.saltCap).toBe(40804);
+    expect(p2027Mid.rules.saltPhaseoutStart).toBe(510050);
+    expect(c2027Mid.saltPhaseoutReduction).toBe(11985);
+    expect(c2027Mid.effectiveSaltCap).toBe(28819);
+    expect(c2027Mid.saltDeductible).toBe(28819);
+
+    // At MAGI $610,000 (above 2026 floor ~$606,333.33, below 2027 floor ~$612,730):
+    // 2026 hits $10,000 floor; 2027 is 40,804 - 30% * (610,000 - 510,050) = 10,819
+    const p2026Floor = createBlankPlan(2026);
+    p2026Floor.bucket1.investmentAccounts[0].plannedAnnual = 610000;
+    const c2026Floor = calculateTaxPlan(p2026Floor);
+    expect(c2026Floor.effectiveSaltCap).toBe(10000);
+    expect(c2026Floor.saltDeductible).toBe(10000);
+
+    const p2027Floor = createBlankPlan(2027);
+    p2027Floor.bucket1.investmentAccounts[0].plannedAnnual = 610000;
+    const c2027Floor = calculateTaxPlan(p2027Floor);
+    expect(c2027Floor.effectiveSaltCap).toBe(10819);
+    expect(c2027Floor.saltDeductible).toBe(10819);
+  });
 });

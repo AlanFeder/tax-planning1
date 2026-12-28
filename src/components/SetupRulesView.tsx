@@ -325,8 +325,11 @@ export function SetupRulesView({
               }
             />
             <span>
-              <strong>2027 OBBBA SALT Cap Phaseout:</strong> Phase down the $40,804 state/local tax cap by 30% of MAGI
-              over $510,050 (floor $10,000).
+              <strong>{plan.year} OBBBA SALT Cap Phaseout:</strong> Phase down the{' '}
+              {formatCurrencySimple(plan.rules.saltCap)} state/local tax cap by{' '}
+              {Math.round(plan.rules.saltPhaseoutRate * 100)}% of MAGI over{' '}
+              {formatCurrencySimple(plan.rules.saltPhaseoutStart)} (floor{' '}
+              {formatCurrencySimple(plan.rules.saltFloor)}).
             </span>
           </label>
 
@@ -644,7 +647,7 @@ export function SetupRulesView({
             className="btn btn-secondary"
             onClick={() => setConfirmState('sample')}
           >
-            Load Sample 2027 Numbers
+            Load Sample {plan.year} Numbers
           </button>
           <button
             type="button"
@@ -664,7 +667,7 @@ export function SetupRulesView({
             : confirmState === 'rollover'
               ? `Create ${plan.year + 1} tax plan?`
               : confirmState === 'sample'
-                ? 'Load illustrative sample 2027 numbers?'
+                ? `Load illustrative sample ${plan.year} numbers?`
                 : `Clear ${plan.year} entries and start blank?`
         }
         description={

@@ -1213,9 +1213,11 @@ export function IncomeDeductionsView({
               id="ded-fed-sgo"
               label="Federal Scholarship Credit (SGO, §25F)"
               hint={
-                plan.deductions.fedSgoCredit > plan.rules.fedSgoCreditCap
-                  ? `Capped at ${formatCurrency(plan.rules.fedSgoCreditCap)}. Do not also enter in Charitable Donations.`
-                  : `Up to $1,700 per spouse (${formatCurrency(plan.rules.fedSgoCreditCap)} joint via 2 separate gifts). Do not also enter in Charitable Donations.`
+                plan.rules.fedSgoCreditCap <= 0
+                  ? `Not available in ${plan.year} (IRC §25F begins in 2027).`
+                  : plan.deductions.fedSgoCredit > plan.rules.fedSgoCreditCap
+                    ? `Capped at ${formatCurrency(plan.rules.fedSgoCreditCap)}. Do not also enter in Charitable Donations.`
+                    : `Up to $1,700 per spouse (${formatCurrency(plan.rules.fedSgoCreditCap)} joint via 2 separate gifts). Do not also enter in Charitable Donations.`
               }
               value={plan.deductions.fedSgoCredit}
               onChange={(v) =>
@@ -1254,8 +1256,12 @@ export function IncomeDeductionsView({
           <div className="card-subtle spacer-top">
             <div className="field-hint">
               <strong>Live SALT Cap Calculation ({plan.year}):</strong> Eligible state/city + property tax is{' '}
-              <strong className="tabular">{formatCurrency(calc.saltEligible)}</strong>; active cap is{' '}
-              <strong className="tabular">{formatCurrency(calc.effectiveSaltCap)}</strong>
+              <strong className="tabular">{formatCurrency(calc.saltEligible)}</strong>; base {plan.year} cap is{' '}
+              <strong className="tabular">{formatCurrency(plan.rules.saltCap)}</strong>
+              {plan.options.enableSaltPhaseout
+                ? ` (phases down above ${formatCurrency(plan.rules.saltPhaseoutStart)} MAGI)`
+                : ''}
+              ; active cap is <strong className="tabular">{formatCurrency(calc.effectiveSaltCap)}</strong>
               {calc.saltPhaseoutReduction > 0 &&
                 ` (phased down by ${formatCurrency(calc.saltPhaseoutReduction)})`}
               ; deductible SALT = <strong className="tabular">{formatCurrency(calc.saltDeductible)}</strong>.

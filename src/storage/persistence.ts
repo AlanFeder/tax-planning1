@@ -74,7 +74,7 @@ export async function getStorageStatus(): Promise<StorageStatus> {
     dataPath: 'Local browser storage (preview mode)',
     backupCount: 0,
     offlineEnforced: true,
-    appVersion: '1.3.0',
+    appVersion: '1.3.1',
   };
 }
 
@@ -84,7 +84,7 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
   }
   return {
     state: 'unsupported',
-    currentVersion: '1.3.0',
+    currentVersion: '1.3.1',
     canAutoUpdate: false,
     message: 'Auto-updates are active inside the installed Windows desktop app.',
   };
