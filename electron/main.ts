@@ -527,7 +527,6 @@ function registerIpcHandlers(): void {
       const pdfBuffer = await mainWindow.webContents.printToPDF({
         printBackground: true,
         pageSize: 'Letter',
-        margins: { marginType: 'default' },
       });
       writeFileSync(result.filePath, pdfBuffer);
       return { ok: true, canceled: false, filePath: result.filePath };
