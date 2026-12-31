@@ -1,12 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import {
+  appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,8 +16,39 @@ import path from 'node:path';
 
 const DATA_FILENAME = 'family-tax-planner.dat';
 const BACKUP_DIRNAME = 'backups';
+const UPDATER_LOG_FILENAME = 'updater.log';
+const MAX_UPDATER_LOG_BYTES = 256 * 1024;
 const MAX_DAILY_BACKUPS = 20;
 const RENDERER_PARTITION = 'persist:tax-renderer';
+
+function formatLogMessage(value: unknown): string {
+  if (value instanceof Error) {
+    return value.stack || value.message;
+  }
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function appendUpdaterLog(level: 'INFO' | 'WARN' | 'ERROR', message: unknown): void {
+  try {
+    const userDataDir = app.getPath('userData');
+    if (!existsSync(userDataDir)) {
+      mkdirSync(userDataDir, { recursive: true });
+    }
+    const logPath = path.join(userDataDir, UPDATER_LOG_FILENAME);
+    if (existsSync(logPath) && statSync(logPath).size > MAX_UPDATER_LOG_BYTES) {
+      writeFileSync(logPath, '', 'utf8');
+    }
+    const line = `[${new Date().toISOString()}] [${level}] ${formatLogMessage(message)}\n`;
+    appendFileSync(logPath, line, 'utf8');
+  } catch {
+    // Non-fatal: never block startup or updates on local log writes
+  }
+}
 
 type UpdateState =
   | 'idle'
@@ -206,6 +239,14 @@ function enforceDualSessionPrivacyFirewall(rendererSession: Electron.Session): v
 }
 
 function setupAutoUpdater(): void {
+  autoUpdater.logger = {
+    info: (msg?: unknown) => appendUpdaterLog('INFO', msg),
+    warn: (msg?: unknown) => appendUpdaterLog('WARN', msg),
+    error: (msg?: unknown) => appendUpdaterLog('ERROR', msg),
+    debug: () => {
+      // Keep local log concise
+    },
+  };
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
@@ -418,8 +459,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('updater:install', () => {
     if (!canAutoUpdate) return { ok: false };
     savePreUpdateSafetyBackup();
+    appendUpdaterLog('INFO', 'Triggering quitAndInstall(true, true)');
     setImmediate(() => {
-      autoUpdater.quitAndInstall(false, true);
+      autoUpdater.quitAndInstall(true, true);
     });
     return { ok: true };
   });
@@ -540,17 +582,29 @@ function registerIpcHandlers(): void {
   });
 }
 
-app.whenReady().then(() => {
-  setupAutoUpdater();
-  registerIpcHandlers();
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
   });
-});
+
+  app.whenReady().then(() => {
+    setupAutoUpdater();
+    registerIpcHandlers();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
